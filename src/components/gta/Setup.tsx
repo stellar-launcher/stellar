@@ -39,11 +39,11 @@ export function SetupFacts({ hub, current }: { hub: GtaHub; current?: GtaProject
   const mods = useQuery({ queryKey: gk.mods, queryFn: api.gtaMods });
   const update = current ? hasUpdate(current, latest[current.id]) : false;
   const folder = current ? mods.data?.find((f) => f.projects.includes(current.id)) : undefined;
-  // Mods on, a Market mod counted once however many files it brought.
+  // Mods on, a Market mod counted once however many files it brought; ones with their own launcher aren't in the game.
   const pw = useQuery({ queryKey: gk.communityInstalled, queryFn: api.gtaPortwatchInstalled, enabled: !!folder });
   const market = (pw.data ?? []).filter((x) => folder && x.dir === folder.dir && x.present);
   const grouped = new Set(market.flatMap((x) => x.entries.map((e) => e.toLowerCase())));
-  const on = market.filter((x) => x.enabled).length + (folder?.items.filter((m) => m.enabled && !grouped.has(m.name.toLowerCase())).length ?? 0);
+  const on = market.filter((x) => x.enabled && x.kind === "mod").length + (folder?.items.filter((m) => m.enabled && !grouped.has(m.name.toLowerCase())).length ?? 0);
   const played = hub.projects.reduce((n, p) => n + (p.installed?.playSec ?? 0), 0);
   const gpu = shortGpu(hub.gpu.names[0]) ?? GPU_NAMES[hub.effectiveGpu];
 

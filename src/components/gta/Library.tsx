@@ -172,8 +172,10 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
   const pwShown = pwHere.filter((x) => !term || pwName(x.id).toLowerCase().includes(term));
   const items = (folder?.items ?? []).filter((m) => !grouped.has(m.name.toLowerCase()) && (!term || `${m.name} ${modTitle(hub, m.name).title}`.toLowerCase().includes(term)));
   const loose = (folder?.items ?? []).filter((m) => !grouped.has(m.name.toLowerCase()));
-  const on = loose.filter((m) => m.enabled).length + pwHere.filter((x) => x.enabled).length;
-  const total = loose.length + pwHere.length;
+  // Ones with their own launcher, or put in by hand, aren't turned on and off here.
+  const switched = pwHere.filter((x) => x.kind === "mod");
+  const on = loose.filter((m) => m.enabled).length + switched.filter((x) => x.enabled).length;
+  const total = loose.length + switched.length;
   const st = (modId: string) => status.data?.find((x) => x.modId === modId && x.dir === folder?.dir);
   /** An update is out when the version we installed differs from the newest, or we don't know which one it is. */
   const outdated = (modId: string) => {
@@ -278,7 +280,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                     off={!x.enabled}
                     icon={(cm?.icon ?? cm?.banner ?? cm?.gallery?.[0] ?? x.icon) ? <span className="litem__art"><CachedImage url={(cm?.icon ?? cm?.banner ?? cm?.gallery?.[0] ?? x.icon)!} alt="" thumb={160} /></span> : <Letter text={pwName(x.id)} />}
                     title={<button className="litem__link linklike" onClick={() => setOpenMod(x.id)}>{pwName(x.id)}</button>}
-                    note={newer ? `${newer} is out` : cm?.authors.length ? `by ${cm.authors.slice(0, 2).join(" and ")}` : "From the market"}
+                    note={newer ? `${newer} is out` : x.kind === "app" ? "Has its own launcher" : x.kind === "files" ? "Goes in by hand" : cm?.authors.length ? `by ${cm.authors.slice(0, 2).join(" and ")}` : "From the market"}
                     tone={newer ? "ok" : undefined}
                     meta={<span className="mono">{x.version}{x.entries.length > 1 ? `, ${x.entries.length} items` : ""}</span>}
                   >

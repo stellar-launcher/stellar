@@ -3512,6 +3512,27 @@
 .mmd__actions .mm-here {
   padding: 6px 12px 6px 8px;
 }
+/* How to use a mod that doesn't just load with the game. */
+.mmd__how {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 720px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.mmd__how svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+.mmd__how p {
+  margin: 0;
+}
+.mmd__how p:first-child:not(:only-child) {
+  color: var(--text);
+  font-weight: 500;
+}
 .mmd__into {
   width: auto;
   min-width: 180px;

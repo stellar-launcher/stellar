@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Fold } from "@/components/ui/Fold";
-import { ArrowSquareOut, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, DownloadSimple, Heart, PuzzlePiece, ShieldCheck, Trash } from "@/components/icons";
+import { ArrowSquareOut, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, DownloadSimple, Heart, Info, PuzzlePiece, ShieldCheck, Trash } from "@/components/icons";
 import { move } from "@/app/nav";
 import { api } from "@/services/api";
 import { useUi, type Toast } from "@/stores/ui";
@@ -55,7 +55,7 @@ export function openMod(id: string, toast: Tell) {
 export function installNews(m: { id: string; name: string; page?: string | null }, r: PwInstall, updated: boolean, toast: Tell = useUi.getState().toast): Omit<Toast, "id"> {
   const done = `Successfully ${updated ? "updated" : "installed"} ${m.name}`;
   const open = (label: string) => ({ label, run: () => void openMod(m.id, toast) });
-  if (r.kind === "app") return { title: done, body: "It starts from its own window", tone: "ok", action: open("Open") };
+  if (r.kind === "app") return { title: done, body: "It has its own launcher, so start it with Open", tone: "ok", action: open("Open") };
   if (r.kind === "files") return { title: `${m.name} is downloaded`, body: "This one goes in by hand and its folder says how", tone: "info", action: open("Open folder") };
   if (r.kind === "none") return { title: `${m.name} has no download right now`, body: "Its creator hasn't put one up", tone: "info", action: m.page ? { label: "See its page", run: () => void api.openExternal(m.page!) } : undefined };
   return { title: done, tone: "ok" };
@@ -186,6 +186,19 @@ function OpenButton({ m, mk, kind, className }: { m: PwMod; mk: Market; kind: Pw
       {kind === "files" ? "Open folder" : "Open"}
     </button>
   );
+}
+
+/** How to use an installed mod, in a line or two, where pressing its switch or Play isn't all there is to it. */
+export function howToUse(kind: PwInstalled["kind"], multiplayer: boolean, gameOpen: boolean): string[] {
+  if (kind === "app" && multiplayer)
+    return [
+      gameOpen ? "GTA VI is open without it, so close the game first" : "It has its own launcher that starts the game",
+      "Press Open, join a server there and it starts GTA VI for you. Play in Stellar starts the normal game",
+    ];
+  if (kind === "app") return ["It's an app of its own, so press Open to use it. It doesn't show up inside the game by itself"];
+  if (kind === "files") return ["This one goes in by hand. Open folder has its files and usually a guide that says where they go"];
+  if (kind === "vise") return ["Other mods run on this one. It does nothing by itself, so just leave it in"];
+  return gameOpen ? ["GTA VI is open, so this counts from the next time you start it"] : [];
 }
 
 /** What removing a mod does, which depends on what it is. */
@@ -719,6 +732,7 @@ function SheetBody({ hub, id }: { hub: GtaHub; id: string }) {
   if (!m) return <p className="gnone">That mod isn't listed any more</p>;
 
   const got = mk.mine(m.id);
+  const how = got ? howToUse(got.kind, kindOf(m) === "multiplayer", hub.projects.some((p) => p.running)) : [];
   const f = fit(m, mk.builds);
   const reports = m.works.filter((w) => w.n > 0).sort((a, b) => b.n - a.n);
   const tried = reports.reduce((a, w) => a + w.n, 0);
@@ -761,6 +775,17 @@ function SheetBody({ hub, id }: { hub: GtaHub; id: string }) {
           </button>
         )}
       </div>
+
+      {how.length > 0 && (
+        <div className="mmd__how" role="note">
+          <Info size={18} aria-hidden="true" />
+          <div>
+            {how.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!mk.ready && (
         <div className="callout" role="status">
