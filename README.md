@@ -13,7 +13,7 @@
 
 <p align="center">
   <sub>Free for Windows 10 and 11</sub><br />
-  <a href="https://stellar-launcher.github.io">stellar-launcher.github.io</a>
+  <a href="https://stellar-launcher.github.io">stellar-launcher.github.io</a> &nbsp;&nbsp;&nbsp; <a href="https://discord.gg/sxTezzYXm7">Join our Discord</a>
 </p>
 
 <br />
