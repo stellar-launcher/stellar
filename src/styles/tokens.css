@@ -1,0 +1,146 @@
+/* Stellar design tokens: neutral base, user-set accent. Components read these, never hard-coded colours. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("../assets/fonts/Geist-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../assets/fonts/GeistMono-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Typography */
+  --font-ui: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Geist", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* Text sizes follow Settings > Accessibility > Text size (--font-scale, set by AppShell). */
+  --text-xs: calc(0.75rem * var(--font-scale, 1));
+  --text-sm: calc(0.8125rem * var(--font-scale, 1));
+  --text-md: calc(0.875rem * var(--font-scale, 1));
+  --text-lg: calc(1rem * var(--font-scale, 1));
+  --text-xl: calc(1.25rem * var(--font-scale, 1));
+  --text-2xl: calc(1.625rem * var(--font-scale, 1));
+  --text-3xl: calc(2.25rem * var(--font-scale, 1));
+  --text-4xl: calc(3rem * var(--font-scale, 1));
+
+  /* Spacing scale (4px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --titlebar-h: 50px;
+  --sidebar-w: 232px;
+  --sidebar-w-collapsed: 64px;
+  --cover-w: 180px;
+
+  --dur-fast: 120ms;
+  --dur-med: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Rolling numbers: a soft spring (stiffness 200, damping 23), a hair past the mark then still */
+
+  /* Accent (overridden at runtime from settings) */
+  --accent: #e5e5e5;
+  --accent-contrast: #101010;
+
+  /* Status colours — always paired with an icon or label, never colour alone */
+  --ok: #3fb27f;
+  --warn: #e8a33d;
+  --danger: #e5484d;
+  --info: #5fa8d3;
+}
+
+/* ---- Dark (default) ---- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Near-black finish: surfaces step up only slightly so the UI stays quiet. */
+  --bg: #050505;
+  --surface-1: #0b0b0b;
+  --surface-2: #101010;
+  --surface-3: #161616;
+  --surface-hover: #1a1a1a;
+  --border: #222222;
+  --border-subtle: #161616;
+  --text: #f5f5f5;
+  --text-2: #a1a1aa;
+  --text-3: #85858e; /* muted, kept >= 4.5:1 on the near-black surfaces */
+  --overlay: rgba(0, 0, 0, 0.6);
+  --dialog-dim: rgba(0, 0, 0, 0.58);
+  --dialog-glass: 80%;
+  --dialog-text-3: #a1a1aa; /* muted text on the glass, where bright artwork can glow through */
+  --focus: var(--accent);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Light ---- */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f4f5;
+  --surface-1: #ffffff;
+  --surface-2: #f7f7f8;
+  --surface-3: #ededef;
+  --surface-hover: #e7e7ea;
+  --border: #d4d4d8;
+  --border-subtle: #e4e4e7;
+  --text: #111113;
+  --text-2: #52525b;
+  --text-3: #63636d;
+  --overlay: rgba(10, 10, 10, 0.35);
+  --dialog-dim: rgba(10, 10, 10, 0.32);
+  --dialog-glass: 88%;
+  --dialog-text-3: #52525b;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+/* ---- High contrast (layered on top of the active theme) ---- */
+[data-contrast="high"] {
+  --border: #8a8a8a;
+  --border-subtle: #5a5a5a;
+  --text-2: #e4e4e7;
+  --text-3: #d4d4d8;
+  --focus: #ffd60a;
+}
+[data-theme="light"][data-contrast="high"] {
+  --border: #3f3f46;
+  --border-subtle: #52525b;
+  --text-2: #18181b;
+  --text-3: #27272a;
+  --focus: #0050c8;
+}
+
+/* ---- Density ---- */
+[data-density="compact"] {
+  --titlebar-h: 42px;
+  --sidebar-w: 208px;
+  --s-4: 12px;
+  --s-6: 18px;
+  --s-8: 24px;
+}
+
+/* ---- Reduced motion ---- */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

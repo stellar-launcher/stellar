@@ -1,0 +1,395 @@
+/* The README pictures: four square cards on one grid, near black, depth from perspective and shadow. */
+@font-face {
+  font-family: "Geist";
+  src: url("/website/assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px;
+  background: #1c1c1f;
+  font-family: "Geist", system-ui, sans-serif;
+  color: #f5f5f5;
+  -webkit-font-smoothing: antialiased;
+}
+svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  flex: none;
+}
+
+/* ---- The card and its grid ---- */
+.card {
+  position: relative;
+  flex: none;
+  width: 600px;
+  height: 600px;
+  overflow: hidden;
+  border-radius: 32px;
+  background: #08090b;
+  isolation: isolate;
+}
+.card__copy {
+  position: absolute;
+  z-index: 3;
+  left: 48px;
+  top: 46px;
+  right: 48px;
+}
+.card__copy h2 {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-shadow: 0 4px 30px rgba(8, 9, 11, 0.9);
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  perspective: 1400px;
+  z-index: 1;
+}
+
+/* ---- Every game in one place: a wall of covers laid back in space ---- */
+.marks {
+  display: flex;
+  gap: 22px;
+  margin-top: 24px;
+  font-size: 28px;
+  color: rgba(255, 255, 255, 0.66);
+}
+.stage--wall {
+  perspective: 1100px;
+  perspective-origin: 60% 0%;
+}
+.wall {
+  position: absolute;
+  left: 34px;
+  top: 236px;
+  display: grid;
+  grid-template-columns: repeat(6, 150px);
+  gap: 18px;
+  transform-style: preserve-3d;
+  transform: rotateX(50deg) rotateZ(-22deg);
+  transform-origin: 30% 0;
+}
+.wall img {
+  display: block;
+  width: 150px;
+  height: 225px;
+  object-fit: cover;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  filter: brightness(calc(1 - var(--row) * 0.2));
+}
+/* A few covers lift off the wall towards you, as if picked. */
+.wall img.up {
+  transform: translateZ(56px);
+  filter: brightness(1.05);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 34px 44px rgba(0, 0, 0, 0.65);
+}
+
+/* ---- Cinematic or Classic: two big windows in space ---- */
+.stage--panes {
+  z-index: 4;
+  perspective: 1500px;
+  perspective-origin: 0% 30%;
+}
+.pane {
+  position: absolute;
+  width: 860px;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 50px 90px rgba(0, 0, 0, 0.75);
+}
+.pane--back {
+  left: -36px;
+  top: 52px;
+  transform: rotateY(-26deg) rotateX(6deg) translateZ(-170px);
+  filter: brightness(0.6);
+}
+.pane--front {
+  left: 196px;
+  top: 214px;
+  transform: rotateY(-26deg) rotateX(6deg);
+}
+
+/* ---- See how it runs: the live figures, big, over the game ---- */
+.shot {
+  position: absolute;
+  object-fit: cover;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.stage--perf .shot {
+  left: 120px;
+  top: 150px;
+  width: 820px;
+  height: 520px;
+  transform: rotateY(-20deg) rotateX(5deg) translateZ(-160px);
+  transform-origin: 0 50%;
+  filter: brightness(0.6);
+}
+.perf {
+  position: absolute;
+  left: 48px;
+  top: 172px;
+  width: 520px;
+  padding: 34px 36px 32px;
+  border-radius: 28px;
+  background: rgba(12, 13, 16, 0.8);
+  backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.11), 0 50px 90px rgba(0, 0, 0, 0.65);
+  transform: rotateY(-20deg) rotateX(5deg) translateZ(40px);
+  transform-origin: 0 50%;
+}
+.perf__fps {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.perf__fps b {
+  font-size: 128px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+.perf__fps span {
+  font-size: 34px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.perf__graph {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 76px;
+  margin: 28px 0 30px;
+}
+.perf__graph i {
+  flex: 1;
+  border-radius: 3px;
+  background: #5fa8d3;
+}
+.perf__figs {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+.perf__figs div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.perf__figs dd {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.perf__figs dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---- Playtime: a glass panel with the month as one glowing curve ---- */
+.stage--time {
+  perspective: 1300px;
+  perspective-origin: 0% 0%;
+}
+.glass {
+  position: absolute;
+  left: 48px;
+  top: 152px;
+  width: 660px;
+  height: 540px;
+  border-radius: 30px;
+  background: #0e1116;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.11), 0 50px 100px rgba(0, 0, 0, 0.7);
+  transform: rotateX(12deg) rotateY(-16deg);
+  transform-origin: 0 0;
+}
+.glass svg {
+  position: absolute;
+  left: 0;
+  top: 24px;
+  width: 660px;
+  height: 250px;
+  overflow: visible;
+}
+.glass .line {
+  fill: none;
+  stroke: #a6d4f0;
+  stroke-width: 4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgba(95, 168, 211, 0.9)) drop-shadow(0 0 26px rgba(95, 168, 211, 0.5));
+}
+.glass .dot {
+  fill: #fff;
+  filter: drop-shadow(0 0 10px rgba(160, 210, 240, 1)) drop-shadow(0 0 24px rgba(95, 168, 211, 0.8));
+}
+.peak {
+  position: absolute;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 18px;
+  font-weight: 550;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+.peak span {
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 450;
+  margin-right: 8px;
+}
+.glass .total {
+  position: absolute;
+  left: 40px;
+  top: 262px;
+  display: flex;
+  flex-direction: column;
+}
+.glass .total b {
+  font-size: 100px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+.glass .total span {
+  margin-top: 10px;
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---- The GTA VI title: logo plus a slanted retro script, on a clear background ---- */
+.heading {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  padding: 16px 26px 12px 8px;
+}
+.heading__logo {
+  display: block;
+  height: 104px;
+}
+.heading__words {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0 0 0 -4px;
+}
+.vice {
+  margin: 0;
+  padding: 0 8px 4px 0;
+  font-family: "Yellowtail", cursive;
+  font-size: 70px;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+  color: #ff4fa3;
+  text-shadow: 2px 2px 0 #b2318f, 4px 4px 0 #5b2a9e;
+  transform: rotate(-4deg);
+  transform-origin: 0 100%;
+}
+/* "with Stellar": small and quiet under "PC", in a grey that reads on dark and light pages. */
+.with {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 14px 0 0;
+  font-size: 21px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  color: #8d929c;
+}
+.with svg {
+  width: 19px;
+  height: 19px;
+  margin-left: 2px;
+}
+.with b {
+  font-weight: 650;
+}
+
+/* ---- The real screens: Stellar's Home and GTA VI hub, as they are ---- */
+.screen {
+  width: 1000px;
+}
+.screen img {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* ---- The GTA VI hub popping out: the website's .GtaPop (site.css) at 1000px wide ---- */
+.pop {
+  position: relative;
+  flex: none;
+  width: 1000px;
+  padding-top: 92px;
+}
+.pop__frame {
+  position: relative;
+  height: 500px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+}
+.pop__frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  translate: 0 -16%;
+}
+.pop__frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.pop__cut {
+  position: absolute;
+  left: 34.72%;
+  top: -8px;
+  width: 59.72%;
+  height: auto;
+  -webkit-mask: linear-gradient(to bottom, #000 50%, transparent 72%);
+  mask: linear-gradient(to bottom, #000 50%, transparent 72%);
+}
+
+/* ---- The download button, white like Stellar's Play button ---- */
+.button {
+  display: inline-flex;
+}
+.button a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 26px 0 22px;
+  border-radius: 14px;
+  background: #f2f2f2;
+  color: #0b0b0c;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.button svg {
+  font-size: 20px;
+}

@@ -1,0 +1,475 @@
+{
+  "version": 1,
+  "updated": "2026-12-16",
+  "projects": [
+    {
+      "id": "larpcity",
+      "name": "LarpCity",
+      "author": "larpcity",
+      "tagline": "The community build. NVIDIA, AMD and Intel Arc.",
+      "description": "The most tested compatibility layer, with a separate build for every GPU vendor, recommended settings for your PC, F10 options that apply at once and automatic MFG Unlocker and OptiScaler detection.",
+      "gpus": ["nvidia", "amd", "intel"],
+      "tags": ["Recommended", "All GPUs"],
+      "source": { "host": "github", "repo": "larpcity/larp" },
+      "assets": [
+        { "gpu": "amd", "pattern": "-windows-amd-FULL\\.zip$" },
+        { "gpu": "intel", "pattern": "-windows-arc-FULL\\.zip$" },
+        { "pattern": "-windows-FULL\\.zip$" }
+      ],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["data", "mods", "cache", "options.ini", "controls.ini", "menu_style.ini", "game-dir.txt", "user.ps1", "logs"],
+      "setup": { "label": "Run setup", "program": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{install}\\bin\\configure.ps1", "-GameDir", "{game}"], "window": true, "needs": "bin\\configure.ps1" },
+      "launch": { "program": "cmd.exe", "args": ["/d", "/c", "{install}\\series-{consoleShort}.cmd"] },
+      "saves": ["{install}\\data"],
+      "dataEnv": "LARP_DATA_DIR",
+      "mods": "{install}\\mods",
+      "caches": ["{game}.larp-cache", "{localappdata}\\larp\\cache"],
+      "portwatch": "cnf",
+      "website": "https://larpcity.xyz",
+      "help": "https://larpcity.xyz/wiki/errors.html"
+    },
+    {
+      "id": "vodka",
+      "watch": { "logs": ["{install}\\logs", "{appdata}\\app.skuza.vodka\\logs"] },
+      "icon": "https://raw.githubusercontent.com/skuza-oss/vodka/main/launcher/src-tauri/icons/icon.ico",
+      "name": "VODKA",
+      "author": "skuza",
+      "tagline": "Highest frame rates on GeForce RTX.",
+      "description": "A high-performance fork of larp for NVIDIA RTX cards: DLSS, Ray Reconstruction, native DLSS Frame Generation through the built-in MFG Unlocker, and a PC Setup page that fixes common causes of crashes.",
+      "gpus": ["nvidia"],
+      "tags": ["NVIDIA only", "Top score"],
+      "source": { "host": "github", "repo": "skuza-oss/vodka" },
+      "assets": [{ "pattern": "^vodka-win64\\.zip$" }],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["dlss", "fsr", "streamline", "mfg", "xess", "D3D12", "sdl3", "vodka-portable.txt", "mods", "data", "cache", "logs", "launcher-config.json", "dlss-int8", "ultrawide"],
+      "setup": { "label": "Get runtimes", "program": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{install}\\scripts\\get-runtimes.ps1", "-Destination", "{install}"], "window": true, "needs": "scripts\\get-runtimes.ps1" },
+      "launch": { "program": "{install}\\vodka.exe", "args": ["run", "{gameExe}", "--execute", "--console", "{console}"], "env": { "LARP_RESOLUTION": "{resolution}", "LARP_DLSS_PATH": "{install}\\dlss", "LARP_STREAMLINE_DIR": "{install}\\streamline", "LARP_MFG_UNLOCKER": "{install}\\mfg\\MFGUnlocker.dll", "LARP_FSR_PATH": "{install}\\fsr", "LARP_LOG_FILE": "{install}\\logs\\play.log" } },
+      "companion": { "label": "VODKA launcher", "program": "{install}\\vodka-launcher.exe" },
+      "saves": ["{localappdata}\\larp\\data"],
+      "dataEnv": "LARP_DATA_DIR",
+      "portableData": "data",
+      "mods": "{install}\\mods",
+      "caches": ["{install}\\cache", "{localappdata}\\larp\\cache"],
+      "portwatch": "vodka",
+      "checksums": "SHA256SUMS.txt"
+    },
+    {
+      "id": "larp-amd",
+      "name": "Larp AMD",
+      "author": "iceboerg00",
+      "tagline": "larp tuned for Radeon cards.",
+      "description": "A larp build tuned for AMD Radeon, with fixes for driver shader-compiler crashes. Uses the same setup and Series S / X scripts as LarpCity.",
+      "gpus": ["amd", "nvidia"],
+      "tags": ["AMD"],
+      "source": { "host": "github", "repo": "iceboerg00/larp-amd" },
+      "assets": [{ "pattern": "^larp-amd.*\\.zip$", "exclude": "(?i)update" }],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["data", "mods", "cache", "options.ini", "controls.ini", "menu_style.ini", "game-dir.txt", "launcher.ini", "bin\\controls.ini"],
+      "setup": { "label": "Run setup", "program": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{install}\\bin\\configure.ps1", "-GameDir", "{game}"], "window": true, "needs": "bin\\configure.ps1" },
+      "launch": { "program": "cmd.exe", "args": ["/d", "/c", "{install}\\series-{consoleShort}.cmd"] },
+      "saves": ["{install}\\data"],
+      "dataEnv": "LARP_DATA_DIR",
+      "mods": "{install}\\mods",
+      "caches": ["{install}\\cache"],
+      "portwatch": "larp-amd"
+    },
+    {
+      "id": "kestrel-next",
+      "name": "Kestrel Next",
+      "author": "niansi12580",
+      "tagline": "Unlocked frame rate, F10 Graphics Studio, VR mode.",
+      "description": "Breaks the 30 FPS cap, adds a full in-game graphics menu with presets and 77 engine options, a PC Doctor health check and an optional VR mode. Saves and settings stay in its own portable folder.",
+      "gpus": ["nvidia", "amd"],
+      "tags": ["NVIDIA", "AMD", "VR"],
+      "source": { "host": "github", "repo": "niansi12580/kestrel-next" },
+      "assets": [{ "pattern": "^Kestrel-Next-.*-win64\\.zip$" }],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["data", "cache", "logs", "controls.ini", "mods", "game_dir.txt", "bindings.ini"],
+      "launch": { "program": "cmd.exe", "args": ["/d", "/c", "{install}\\start-kestrel-next.cmd", "-GameDir", "{game}", "-Console", "{console}"] },
+      "companion": { "label": "PC Doctor", "program": "cmd.exe", "args": ["/d", "/c", "{install}\\doctor-kestrel-next.cmd"], "window": true },
+      "saves": ["{install}\\data"],
+      "mods": "{install}\\mods",
+      "watch": { "logs": ["{install}\\logs"] },
+      "dataEnv": "KN_DATA_DIR",
+      "caches": ["{install}\\cache"],
+      "portwatch": "kestrel-next",
+      "checksums": "SHA256SUMS.txt"
+    },
+    {
+      "id": "minixs",
+      "watch": { "logs": ["{localappdata}\\victory\\logs"] },
+      "icon": "https://raw.githubusercontent.com/Androtim/MiniXS-Launcher/HEAD/src-tauri/icons/128x128@2x.png",
+      "name": "MiniXS",
+      "author": "Androtim",
+      "tagline": "Compact runtime with DLSS and FSR frame generation.",
+      "description": "A single executable with 86 built-in replacement shaders, DLSS Super Resolution, DLSS and FSR frame generation and dynamic resolution. Currently ships release candidates only.",
+      "gpus": ["nvidia", "amd"],
+      "tags": ["NVIDIA", "AMD", "Pre-release"],
+      "source": { "host": "github", "repo": "Androtim/MiniXS" },
+      "prerelease": true,
+      "assets": [{ "pattern": "^MiniXS\\.exe$" }],
+      "kind": "exe",
+      "place": "own",
+      "preserve": ["D3D12", "dlss", "fsr"],
+      "setup": { "label": "Get Direct3D runtime", "program": "{install}\\MiniXS.exe", "args": ["get-d3d12"], "window": true },
+      "launch": { "program": "{install}\\MiniXS.exe", "args": ["play", "{gameExe}", "{seriesSFlag}"] },
+      "saves": ["{localappdata}\\victory\\data", "{localappdata}\\larp\\data"],
+      "portableData": "portable-data\\data",
+      "mods": "{localappdata}\\victory\\mods",
+      "portwatch": "minixs",
+      "website": "https://github.com/Androtim/MiniXS-Launcher"
+    },
+    {
+      "id": "justcity",
+      "watch": { "logs": ["{localappdata}\\JustCity\\logs"], "fpsTitle": true, "launcherTitles": ["JustCity"] },
+      "icon": "https://raw.githubusercontent.com/JustNowaa/JustCity/main/docs/justcity-logo.png",
+      "name": "JustCity",
+      "author": "JustNowaa",
+      "tagline": "Lightweight build with its own settings launcher.",
+      "description": "A small build that lives beside the game executable and opens its own settings launcher first, in English and Turkish. Press F1 in game for settings.",
+      "gpus": ["nvidia"],
+      "tags": ["NVIDIA"],
+      "source": { "host": "github", "repo": "JustNowaa/JustCity" },
+      "assets": [{ "pattern": "^JustCity-.*\\.zip$" }],
+      "kind": "zip",
+      "pick": "JustCity.exe",
+      "place": "game",
+      "launch": { "program": "{game}\\JustCity.exe", "args": [] },
+      "saves": ["{localappdata}\\JustCity\\data"],
+      "mods": "{localappdata}\\JustCity\\mods",
+      "caches": ["{localappdata}\\JustCity\\cache"],
+      "portwatch": "justcity"
+    },
+    {
+      "id": "cnf",
+      "name": "CNF Larp (original)",
+      "author": "recklessfish",
+      "tagline": "The original CNF build that LarpCity grew from.",
+      "description": "The original CNF-Larp release, hosted on git.gtahub.st. Windows Defender sometimes flags its scripts by mistake.",
+      "gpus": ["nvidia"],
+      "tags": ["NVIDIA", "Classic"],
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "recklessfish/CNF-Larp" },
+      "assets": [{ "pattern": "^larp\\.zip$" }],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["data", "mods", "cache", "options.ini", "controls.ini", "menu_style.ini", "bin\\dlss", "bin\\streamline", "bin\\fsr", "bindings.ini", "logs"],
+      "setup": { "label": "Run setup", "program": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{install}\\bin\\configure.ps1", "-GameDir", "{game}"], "window": true, "needs": "bin\\configure.ps1" },
+      "launch": { "program": "cmd.exe", "args": ["/d", "/c", "{install}\\series-{consoleShort}.cmd"] },
+      "saves": ["{install}\\data"],
+      "dataEnv": "LARP_DATA_DIR",
+      "caches": ["{install}\\cache"]
+    },
+    {
+      "id": "gimzzy",
+      "watch": { "logs": ["{appdata}\\GimzzyLarp\\logs"] },
+      "name": "Gimzzy",
+      "author": "gimzzy",
+      "tagline": "larp-based build with console and ultrawide presets.",
+      "description": "A larp-based build that starts from play.cmd and remembers your console, resolution and ultrawide choice.",
+      "gpus": ["nvidia"],
+      "tags": ["NVIDIA"],
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "gimzzy/GimzzyLarp" },
+      "assets": [{ "pattern": "^GimzzyLarp.*\\.zip$" }],
+      "kind": "zip",
+      "place": "own",
+      "defaultDir": "{appdata}\\GimzzyLarp",
+      "preserve": ["data", "mods", "cache", "last-choice.txt", "options.ini", "logs", "save-backups", "presets", "cache-dir.txt", "nvidia-asked.txt", ".components", "profile", "bin\\extra-env.txt"],
+      "setup": { "label": "Run setup", "program": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{install}\\bin\\configure.ps1", "-GameDir", "{game}"], "window": true, "needs": "bin\\configure.ps1" },
+      "launch": { "program": "cmd.exe", "args": ["/d", "/c", "{install}\\tools\\play.cmd"], "window": true },
+      "saves": ["{appdata}\\GimzzyLarp\\data"],
+      "caches": ["{install}\\cache"],
+      "portwatch": "gimmzy"
+    },
+    {
+      "id": "foxhound",
+      "watch": { "logs": ["{localappdata}\\foxhound\\logs"] },
+      "name": "FoxHound",
+      "author": "readmet3xt-lab",
+      "tagline": "VIctory build with its own graphics launcher.",
+      "description": "A VIctory-based build with its own launcher for DLSS, frame generation, VRAM limit, water and texture options. No longer in active testing.",
+      "gpus": ["nvidia", "amd", "intel"],
+      "tags": ["Legacy"],
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "github/readmet3xt-lab--foxhound" },
+      "assets": [{ "pattern": "^foxhound-windows-x64\\.zip$" }],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["profile.toml", "bcpack-tables.bin", "streamline", "fidelityfx"],
+      "launch": { "program": "{install}\\Foxhound.exe", "args": [], "launcher": true },
+      "saves": ["{localappdata}\\victory\\data"],
+      "mods": "{localappdata}\\victory\\mods",
+      "caches": ["{localappdata}\\victory\\cache"],
+      "portwatch": "foxhound"
+    },
+    {
+      "id": "revictory",
+      "watch": { "logs": ["{localappdata}\\revictory\\logs"] },
+      "icon": "https://raw.githubusercontent.com/ReTerryDavis/ReVIctory/main/apps/victory/assets/icon.ico",
+      "name": "ReVIctory",
+      "author": "ReTerryDavis",
+      "tagline": "A single victory.exe beside the game.",
+      "description": "A rewrite of VIctory shipped as one executable that sits in the game folder. No longer in active testing.",
+      "gpus": ["nvidia", "amd"],
+      "tags": ["Legacy"],
+      "source": { "host": "github", "repo": "ReTerryDavis/ReVIctory" },
+      "assets": [{ "pattern": "^victory\\.exe$" }],
+      "kind": "exe",
+      "place": "game",
+      "launch": { "program": "{game}\\victory.exe", "args": [], "launcher": true },
+      "saves": ["{localappdata}\\revictory\\data", "{localappdata}\\victory\\data"],
+      "dataEnv": "VICTORY_DATA_DIR",
+      "mods": "{localappdata}\\revictory\\mods",
+      "caches": ["{localappdata}\\revictory\\cache"],
+      "portwatch": "revictory"
+    },
+    {
+      "id": "darner",
+      "watch": { "logs": ["{localappdata}\\darner\\logs"], "fpsTitle": true, "launcherTitles": ["Darner"] },
+      "icon": "https://git.gtahub.st/TrustNo1/Darner/raw/branch/main/apps/darner/darner.ico",
+      "name": "Darner",
+      "author": "TrustNo1",
+      "tagline": "The original NVIDIA VIctory, kept alive.",
+      "description": "The old NVIDIA VIctory build as one darner.exe in the game folder, with its own DLSS, frame generation and Reflex options. No longer in active testing.",
+      "gpus": ["nvidia"],
+      "tags": ["NVIDIA", "Legacy"],
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "TrustNo1/Darner" },
+      "assets": [{ "pattern": "^darner\\.exe$" }],
+      "kind": "exe",
+      "place": "game",
+      "launch": { "program": "{game}\\darner.exe", "args": [] },
+      "saves": ["{localappdata}\\darner\\data"],
+      "dataEnv": "DARNER_DATA_DIR",
+      "mods": "{localappdata}\\darner\\mods",
+      "caches": ["{localappdata}\\darner\\cache-next"],
+      "portwatch": "darner"
+    },
+    {
+      "id": "vodka-rdna",
+      "icon": "https://raw.githubusercontent.com/VGLALALA/vodka-rdna/main/launcher/src-tauri/icons/icon.ico",
+      "name": "VODKA RDNA",
+      "author": "VGLALALA",
+      "tagline": "VODKA made to run on Radeon cards.",
+      "description": "A fork of VODKA that fixes its shader crashes on AMD Radeon, with FSR upscaling and frame generation. Fetches its runtimes on the first start.",
+      "gpus": [
+        "amd"
+      ],
+      "tags": [
+        "AMD"
+      ],
+      "source": {
+        "host": "github",
+        "repo": "VGLALALA/vodka-rdna"
+      },
+      "assets": [
+        {
+          "pattern": "^vodka-rdna-win64\\.zip$"
+        }
+      ],
+      "kind": "zip",
+      "place": "own",
+      "preserve": [
+        "shader-replace",
+        "D3D12",
+        "fsr",
+        "mods",
+        "play.txt",
+        "launcher-config.json",
+        "dlss",
+        "streamline",
+        "mfg",
+        "xess",
+        "sdl3",
+        "ultrawide"
+      ],
+      "launch": {
+        "program": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "{install}\\play.ps1",
+          "-Game",
+          "{game}",
+          "-Console",
+          "{console}"
+        ],
+        "env": {
+          "LARP_RESOLUTION": "{resolution}"
+        }
+      },
+      "companion": {
+        "label": "VODKA launcher",
+        "program": "{install}\\vodka-launcher.exe"
+      },
+      "saves": [
+        "{appdata}\\app.vglalala.vodka-rdna\\data"
+      ],
+      "dataEnv": "LARP_DATA_DIR",
+      "mods": "{install}\\mods",
+      "caches": [
+        "{appdata}\\app.vglalala.vodka-rdna\\cache"
+      ],
+      "portwatch": "vodka-rdna",
+      "checksums": "SHA256SUMS.txt"
+    },
+    {
+      "id": "revive",
+      "watch": { "logs": ["{localappdata}\\VictoryX\\logs"] },
+      "icon": "https://raw.githubusercontent.com/VictoryX-dev/Revive/main/assets/revive-logo.png",
+      "name": "ReVIve",
+      "author": "VictoryX-dev",
+      "tagline": "Formerly VictoryX, with its own launcher.",
+      "description": "An experimental runtime with FSR 4, smooth frame generation, an F10 settings menu and an F9 performance panel. Ships automatic development builds only, several a day.",
+      "gpus": [
+        "amd",
+        "nvidia"
+      ],
+      "tags": [
+        "AMD",
+        "Pre-release"
+      ],
+      "source": {
+        "host": "github",
+        "repo": "VictoryX-dev/Revive"
+      },
+      "prerelease": true,
+      "assets": [
+        {
+          "pattern": "^ReVIve-AMD-.*\\.zip$",
+          "exclude": "(?i)diagnostic"
+        }
+      ],
+      "kind": "zip",
+      "place": "own",
+      "launch": {
+        "program": "{install}\\revive.exe",
+        "args": [
+          "--play",
+          "--console",
+          "{console}"
+        ],
+        "env": {
+          "VICTORYX_GAME_DIR": "{game}"
+        }
+      },
+      "companion": {
+        "label": "ReVIve launcher",
+        "program": "{install}\\revive.exe",
+        "env": {
+          "VICTORYX_GAME_DIR": "{game}"
+        }
+      },
+      "saves": [
+        "{localappdata}\\VictoryX\\game\\data"
+      ],
+      "mods": "{localappdata}\\VictoryX\\mods",
+      "caches": [
+        "{localappdata}\\VictoryX\\game\\cache"
+      ],
+      "portwatch": "victoryx",
+      "checksums": "SHA256SUMS.txt"
+    },
+    {
+      "id": "kilo-nvidia",
+      "watch": { "logs": ["{localappdata}\\victory\\logs"] },
+      "name": "Kilo NVIDIA",
+      "author": "Kiloutre",
+      "tagline": "VIctory tuned on a GeForce RTX 5070 Ti.",
+      "description": "A VIctory fork for NVIDIA RTX cards, built and measured on one PC, with DLSS, frame generation and an F1 settings menu. Needs 32 GB of RAM. Starts with the Series S profile.",
+      "gpus": [
+        "nvidia"
+      ],
+      "tags": [
+        "NVIDIA"
+      ],
+      "source": {
+        "host": "github",
+        "repo": "Kiloutre/kilo-nvidia"
+      },
+      "assets": [
+        {
+          "pattern": "^kilo-nvidia-.*-win64\\.zip$"
+        }
+      ],
+      "kind": "zip",
+      "place": "own",
+      "launch": {
+        "program": "cmd.exe",
+        "args": [
+          "/d",
+          "/c",
+          "{install}\\Play-VIctory.cmd"
+        ],
+        "env": {
+          "VICTORY_GAME_DIR": "{game}"
+        }
+      },
+      "saves": [
+        "{localappdata}\\VIctory\\data"
+      ],
+      "dataEnv": "VICTORY_DATA_DIR",
+      "caches": [
+        "{localappdata}\\VIctory\\cache-pareto"
+      ],
+      "portwatch": "kilo-nvidia",
+      "checksums": "SHA256SUMS.txt"
+    },
+    {
+      "id": "victory-rx580",
+      "watch": { "logs": ["{localappdata}\\OldWolf", "{localappdata}\\OldWolf\\logs\\*"], "fpsTitle": true },
+      "name": "Old Wolf",
+      "author": "bymsec",
+      "tagline": "VIctory for old cards like the RX 580.",
+      "description": "A VIctory fork for cards without mesh shaders, tested on the Radeon RX 580 8 GB. It opens its own launcher, Old Wolf, where you pick the game folder once and press Play. Expect low frame rates. Needs the .NET 8 Desktop Runtime.",
+      "gpus": [
+        "amd"
+      ],
+      "tags": [
+        "AMD",
+        "Pre-release"
+      ],
+      "source": {
+        "host": "github",
+        "repo": "bymsec/victory-rx580"
+      },
+      "prerelease": true,
+      "assets": [
+        {
+          "pattern": "^OldWolf-.*\\.zip$"
+        }
+      ],
+      "kind": "zip",
+      "place": "own",
+      "launch": {
+        "program": "{install}\\OldWolf.exe",
+        "args": [],
+        "launcher": true
+      },
+      "saves": [
+        "{localappdata}\\OldWolf\\data-simo"
+      ],
+      "caches": [
+        "{localappdata}\\OldWolf\\cache-simo"
+      ],
+      "portwatch": "victory-rx580"
+    }
+  ],
+  "mods": [
+    {
+      "id": "worldsmith",
+      "name": "World Smith Trainer VI",
+      "author": "WorldSmith",
+      "description": "In-game trainer. Press F8 in game to open it.",
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "WorldSmith/WorldSmithTrainerVI" },
+      "pattern": "^worldsmith\\.dll$",
+      "file": "worldsmith.dll"
+    }
+  ],
+  "knownBadDrivers": [
+    { "vendor": "nvidia", "version": "621.47", "builds": ["vodka"], "note": "Players report blue screens with VODKA on this driver. The one before it or a newer one avoids them" }
+  ]
+}

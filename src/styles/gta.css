@@ -1,0 +1,3708 @@
+/* GTA VI hub: laid out like a game page (shared banner, launch bar, tabs, plain sections) on Stellar's tokens. */
+
+/* ---------------------------------------------------------------- banner */
+/* Changing tabs resizes the banner live; its picture, shade and logo are drawn at every size, never stretched. */
+.ghero {
+  /* The full banner's height and the smaller one's, for framing the picture in both. */
+  --hf: clamp(300px, 36vw, 520px);
+  --hc: clamp(190px, 17vw, 250px);
+}
+[data-cinematic="on"] .ghero {
+  --hf: max(520px, 100vh - 40px);
+  --hc: clamp(260px, 32vh, 340px);
+}
+/* The picture is drawn at full banner size and only moved and scaled, so it stays sharp while the banner changes. */
+/* Two classes, to win over the shared .hero > img (games.css, loaded later). */
+.hero.ghero > img {
+  object-position: center 28%;
+  bottom: auto;
+  left: -4%;
+  right: auto;
+  width: 108%;
+  max-width: none;
+  height: var(--hf);
+  transform-origin: 50% 0;
+  /* Only its fade-in: the shared img[data-fade] transform transition also caught the banner's move. */
+  transition: opacity 600ms var(--ease);
+}
+.hero.ghero--compact > img {
+  transform: translateY(calc(var(--hc) / 2 - var(--hf) * 0.37)) scale(0.926);
+}
+/* Page colour under the shade past its edge, so a frame of lag between shade and picture shows no bright line. */
+.ghero > .hero__shade::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 600px;
+  background: var(--bg);
+}
+/* The banner resizes itself in GtaHub.tsx (bannerMove) with transforms and a clip only; nothing here transitions. */
+/* What follows the banner sits above it, so its picture and shade never cover the Play bar while it moves. */
+.ghero ~ .glaunch,
+.ghero ~ .ghealth,
+.ghero ~ .grecfold,
+.ghero ~ .ghub__tabbar,
+.ghero ~ .ghub__body {
+  position: relative;
+  z-index: 2;
+}
+/* Two classes: the shared .hero height (games.css, loaded later) won over one, so Classic never shrank. */
+.hero.ghero--compact {
+  height: clamp(190px, 17vw, 250px);
+}
+.ghero--compact .hero__title {
+  font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+}
+/* The game's own wordmark stands in for the title. It's nearly square, so it gets more height. */
+.ghero .ghero__logo img {
+  max-width: min(300px, 60vw);
+  max-height: 210px;
+  filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.45));
+}
+.ghero--compact .ghero__logo img {
+  max-height: 120px;
+}
+[data-cinematic="on"] .ghero .ghero__logo img {
+  max-width: min(360px, 34vw);
+  max-height: 260px;
+}
+[data-cinematic="on"] .ghero--compact .ghero__logo img {
+  max-height: 140px;
+}
+.ghero__lede {
+  margin: var(--s-2) 0 0;
+  max-width: 520px;
+  font-size: var(--text-md, 15px);
+  line-height: 1.5;
+  color: rgba(245, 245, 245, 0.82);
+}
+.ghero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: var(--s-2);
+  font-size: var(--text-sm);
+  color: rgba(245, 245, 245, 0.62);
+}
+/* The way back from a mod's or build's page, its chevron lined up with the title below it. */
+.hub-back {
+  align-self: flex-start;
+  margin: 0 0 var(--s-3) -14px;
+  color: var(--text-2);
+}
+.hub-back:hover {
+  color: var(--text);
+}
+.mmp > .hub-back {
+  margin-bottom: 0;
+}
+
+/* The banner's fade is a set length, not a share of its height, so it reads the same on every tab. */
+[data-cinematic="on"] .page--detail > article > .hero.ghero .hero__shade {
+  background:
+    linear-gradient(
+      to bottom,
+      rgb(5 5 5 / 0) calc(100% - 300px),
+      rgb(5 5 5 / 0.22) calc(100% - 215px),
+      rgb(5 5 5 / 0.55) calc(100% - 130px),
+      rgb(5 5 5 / 0.84) calc(100% - 55px),
+      var(--bg) 100%
+    ),
+    radial-gradient(90% 75% at 0% 70%, rgb(5 5 5 / 0.55) 0%, transparent 70%),
+    linear-gradient(90deg, rgb(5 5 5 / 0.78) 0%, rgb(5 5 5 / 0.45) 36%, rgb(5 5 5 / 0.15) 70%, rgb(5 5 5 / 0.1) 100%);
+}
+.hero.ghero .hero__shade {
+  background:
+    linear-gradient(to bottom, rgb(5 5 5 / 0) calc(100% - 220px), rgb(5 5 5 / 0.35) calc(100% - 140px), rgb(5 5 5 / 0.75) calc(100% - 55px), var(--bg) 100%),
+    linear-gradient(90deg, rgb(5 5 5 / 0.7) 0%, rgb(5 5 5 / 0.15) 50%, transparent 100%);
+}
+/* In cinematic mode the banner fills the window; the smaller banner on other tabs stays small. */
+[data-cinematic="on"] .page--detail > article > .hero.ghero--compact {
+  height: clamp(260px, 32vh, 340px);
+  min-height: 0;
+}
+[data-cinematic="on"] .page--detail > article > .hero.ghero--compact .hero__content {
+  top: auto;
+  bottom: var(--s-6);
+  transform: none;
+}
+
+/* The full banner on Play: Play, the build bar and health line sit low on the picture, the tabs right under. */
+[data-cinematic="on"] .page--detail > article > .hero.ghero:not(.ghero--compact) {
+  height: calc(100vh - 40px);
+}
+[data-cinematic="on"] .page--detail > article > .hero.ghero:not(.ghero--compact) .hero__content {
+  top: auto;
+  bottom: 196px;
+  transform: none;
+}
+[data-cinematic="on"] .ghero:not(.ghero--compact) + .glaunch {
+  position: relative;
+  z-index: 2;
+  margin-top: -176px;
+}
+[data-cinematic="on"] .ghero:not(.ghero--compact) ~ .ghealth {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---------------------------------------------------------------- launch bar */
+.glaunch {
+  gap: var(--s-3);
+  margin-top: var(--s-1);
+}
+.glaunch .btn--lg {
+  height: 52px;
+  border-radius: var(--radius-md);
+  padding-inline: var(--s-6);
+}
+.glaunch .btn--primary {
+  min-width: 190px;
+}
+.glaunch > .icon-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--text-2);
+}
+.glaunch > .icon-btn:hover:not(:disabled),
+.glaunch > .icon-btn[aria-expanded="true"] {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+/* Add to Library: the icon alone, no shape behind it. */
+.glaunch > .icon-btn.gbare,
+.glaunch > .icon-btn.gbare:hover:not(:disabled) {
+  width: 40px;
+  background: transparent;
+  border-color: transparent;
+}
+.glaunch > .icon-btn.gbare:hover:not(:disabled) {
+  color: var(--text);
+}
+/* Narrower windows: the facts sit closer together so the row stays on one line. */
+@media (max-width: 1500px) {
+  .glaunch .gfacts .detail-fact {
+    padding-inline: var(--s-4);
+  }
+}
+/* What's placed in the page for a moment (the recommended line leaving Play) moves with it */
+.ghub {
+  position: relative;
+}
+.ghub a.btn {
+  text-decoration: none;
+}
+.gaction {
+  white-space: nowrap;
+}
+/* Progress inside the button: the button fills from the left as it goes. */
+.gprogbtn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  justify-content: center;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: default;
+}
+.gprogbtn:active {
+  scale: 1;
+  transform: none;
+}
+.gprogbtn__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: 100%;
+  translate: -100% 0;
+  background: color-mix(in srgb, var(--text) 22%, var(--surface-2));
+  /* Slides in from the left instead of growing: only its position changes, so it never stutters. */
+  transition: translate 400ms var(--ease-out);
+}
+/* No size known yet: a soft block glides across instead. */
+.gprogbtn[data-indeterminate] .gprogbtn__fill {
+  width: 40%;
+  animation: gprog-glide 1.4s var(--ease-in-out) infinite;
+}
+@keyframes gprog-glide {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 260% 0;
+  }
+}
+.gprogbtn__text {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gprogbtn__x {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.gprogbtn__x:hover {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  color: var(--text);
+}
+/* Fixed width and left-aligned text, so a counting percentage never resizes the button. */
+.gprogbtn {
+  justify-content: flex-start;
+  padding-left: 18px;
+  min-width: 210px;
+}
+.btn--sm.gprogbtn {
+  min-width: 168px;
+  padding-left: 12px;
+}
+.gsteady {
+  min-width: 132px;
+  font-variant-numeric: tabular-nums;
+}
+.btn--sm .gprogbtn__x {
+  right: 3px;
+  width: 22px;
+  height: 22px;
+}
+
+/* Running: one button with what the game is doing and a small stop square at its end. */
+/* The stop square sits in the row after the text, so a long status pushes it along. */
+.grun,
+.glaunch .grun {
+  min-width: 210px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding-right: 11px;
+  background: var(--surface-1);
+  cursor: default;
+}
+.grun:active {
+  scale: 1;
+  transform: none;
+}
+.grun__text {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.grun__stop {
+  flex: none;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    scale 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.grun__stop:hover {
+  background: color-mix(in srgb, var(--danger) 28%, transparent);
+}
+.grun__stop:active {
+  scale: 0.92;
+}
+/* In the game: "Playing" in green, with a play icon instead of the spinner. */
+.grun__live {
+  flex: none;
+  color: var(--ok);
+}
+.grun[data-playing] .grun__text {
+  color: var(--ok);
+}
+.grun__spin {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-top-color: var(--text);
+  animation: spin 0.8s linear infinite;
+}
+.glogwrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.gupdate {
+  display: inline-flex;
+  gap: var(--s-2);
+}
+.gupdate__skip {
+  background: var(--surface-1);
+}
+.gaction--stop {
+  background: color-mix(in srgb, var(--danger) 16%, var(--surface-2));
+  color: var(--danger);
+}
+.gaction--stop:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 24%, var(--surface-2));
+}
+
+/* ---------------------------------------------------------------- launch facts: pickers */
+.gfacts .detail-fact {
+  padding-inline: var(--s-5);
+}
+.gfacts .detail-fact:last-child {
+  padding-right: 0;
+}
+.gfact {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gfact:disabled {
+  cursor: default;
+}
+.gfact .detail-fact__label,
+.gfact .detail-fact__value {
+  display: flex;
+  align-items: center;
+}
+.gfact .detail-fact__value {
+  gap: 8px;
+  transition: color var(--dur-fast) ease;
+}
+.gfact .detail-fact__value.is-update,
+.gfact:has(.is-update) .detail-fact__label {
+  color: var(--ok);
+}
+.gfact:disabled .detail-fact__value {
+  color: var(--text-3);
+}
+.gfact__caret {
+  color: var(--text-3);
+  transition: translate var(--dur-fast) var(--ease-out), color var(--dur-fast) ease;
+}
+.gfact:disabled .gfact__caret {
+  display: none;
+}
+.gfact:hover:not(:disabled) .gfact__caret {
+  color: var(--text);
+  translate: 0 2px;
+}
+.gfact:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.gfact__icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 6px;
+}
+.gopt__meta.is-update,
+.gvers .is-update {
+  color: var(--ok);
+}
+.gopt__meta.is-warn,
+.gvers .is-warn,
+.gpanel-note.is-warn {
+  color: var(--warn);
+}
+.gopt__meta.is-ok {
+  color: var(--ok);
+}
+
+/* ---------------------------------------------------------------- pickers */
+.gfoot-left {
+  margin-right: auto;
+}
+.gopts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gopts--scroll {
+  max-height: 280px;
+  overflow-y: auto;
+}
+.gopt {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-right: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    background-color var(--dur-fast) ease,
+    box-shadow var(--dur-med) ease;
+}
+.gopt:hover {
+  background: var(--surface-3);
+}
+.gopt[data-on] {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.gopt__pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gopt__pick:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.gopt__art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.gopt__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-2);
+}
+.gopt[data-on] .gopt__icon {
+  color: var(--text);
+}
+.gopt__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gopt__title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gopt__meta {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.gopt__check {
+  flex: none;
+  display: grid;
+  color: var(--text);
+  opacity: 0;
+  scale: 0.6;
+  filter: blur(3px);
+  transition:
+    opacity var(--dur-med) ease,
+    scale var(--dur-med) var(--ease-out),
+    filter var(--dur-med) ease;
+}
+.gopt[data-on] .gopt__check {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0);
+}
+.gpanel-sec {
+  margin-top: var(--s-5);
+}
+.gpanel-sec__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-2);
+}
+.gpanel-sec__head h3 {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.gpanel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gpanel-note {
+  margin-top: var(--s-2);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gpanel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-6) 0;
+  color: var(--text-2);
+}
+.gvers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* About five versions show at once; the list shrinks in a short window and fades where more scrolls. */
+.gvers-sec {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.gvers-scroll {
+  flex: 0 1 auto;
+  min-height: 84px;
+  max-height: 246px;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+/* The fade stops short of clear, so the next row still peeks through. */
+.fadescroll[data-down] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), rgb(0 0 0 / 0.22));
+}
+.fadescroll[data-up] {
+  mask-image: linear-gradient(to top, #000 calc(100% - 40px), rgb(0 0 0 / 0.22));
+}
+.fadescroll[data-up][data-down] {
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.22), #000 40px, #000 calc(100% - 64px), rgb(0 0 0 / 0.22));
+}
+.gvers li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 40px;
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--radius-md);
+}
+.gvers li:hover,
+.gvers li[data-on] {
+  background: var(--surface-2);
+}
+.gvers__tag {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.gvers__meta {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.gvers__now {
+  padding: 0 10px;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.gmods {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gmods li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 6px 4px 10px;
+  border-radius: var(--radius-md);
+  transition: opacity var(--dur-med) ease;
+}
+.gmods li:hover {
+  background: var(--surface-2);
+}
+.gmods li[data-off] .gmods__text {
+  opacity: 0.5;
+}
+.gmods__icon {
+  flex: none;
+  color: var(--text-2);
+}
+.gmods__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition: opacity var(--dur-med) ease;
+}
+.gmods__name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gmods__meta {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- tabs and layout */
+/* The tab bar sits under the banner and spans the page's side padding. */
+.ghub__tabbar {
+  /* It stays where it is under the banner; it doesn't follow the page down. */
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-6) calc(var(--s-10) * -1) var(--s-6);
+  padding: var(--s-2) var(--s-10);
+}
+[data-cinematic="on"] .ghub__tabbar {
+  margin-inline: calc(var(--cine-left) * -1) calc(var(--s-10) * -1);
+  padding-left: var(--cine-left);
+}
+.ghub__tabbar .page-tabs {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+.gstack,
+.gsplit > .detail-split__main,
+.gside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-10);
+  min-width: 0;
+}
+.gsec {
+  min-width: 0;
+}
+.gsec > .section-title {
+  margin-bottom: var(--s-4);
+}
+.gsec__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+  flex-wrap: wrap;
+}
+.gsec__head .section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.gsec__sub {
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.gprose {
+  margin: 0 0 var(--s-4);
+  max-width: 760px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.gline {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.gline--end {
+  justify-content: flex-end;
+}
+.gline--tight {
+  gap: 10px;
+}
+.gbar__spacer {
+  flex: 1;
+}
+.gspace {
+  margin-top: var(--s-4);
+}
+.gpad {
+  padding: var(--s-4) var(--s-5);
+  margin: 0;
+}
+.gmono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.gsmall {
+  font-size: var(--text-sm);
+}
+.gbreak {
+  word-break: break-all;
+}
+.gok {
+  color: var(--ok);
+}
+.glink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+.glink:hover {
+  opacity: 0.75;
+}
+.gspin {
+  animation: spin 0.9s linear infinite;
+}
+.gfoot {
+  margin: var(--s-8) 0 0;
+  max-width: 820px;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+.gstack > .gfoot {
+  margin-top: 0;
+}
+.gal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.gal-mark {
+  display: inline-block;
+  flex: none;
+}
+.glauncher {
+  display: block;
+  overflow: hidden;
+  border-radius: 24%;
+}
+.glauncher img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gal-mark > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gnote {
+  margin: var(--s-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.gnone {
+  padding: var(--s-10) var(--s-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* Status flags on art, in headings and tables */
+.gflag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--surface-3);
+  color: var(--text);
+}
+/* Status reads from the text colour alone. */
+.gflag.is-ok,
+.gflag.is-live {
+  color: var(--ok);
+}
+.gflag.is-warn {
+  color: var(--warn);
+}
+.gflag.is-update {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* ---------------------------------------------------------------- project art */
+.gart {
+  position: relative;
+  overflow: hidden;
+}
+/* The project's icon, with its first letter showing until (or unless) the picture loads. */
+.gicon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-weight: 700;
+  /* The letter is sized from the box, so it fits whatever size the icon is shown at. */
+  container-type: size;
+}
+.gicon__letter {
+  font-size: 46cqmin;
+  line-height: 1;
+  letter-spacing: 0;
+}
+/* Generated build icon: a glass bead in the build's colour, blurred together so it shows no bands at any size. */
+.gicon--gen {
+  --h: 260;
+  background: hsl(var(--h) 42% 58%);
+}
+.gicon--gen::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(34% 30% at 47% 63%, hsl(var(--h) 92% 60%) 0%, hsl(var(--h) 92% 60% / 0) 100%),
+    radial-gradient(55% 42% at 34% 22%, hsl(var(--h) 55% 86%) 0%, hsl(var(--h) 55% 86% / 0) 100%),
+    radial-gradient(55% 55% at 86% 92%, hsl(calc(var(--h) + 12) 62% 26%) 0%, hsl(calc(var(--h) + 12) 62% 26% / 0) 100%),
+    hsl(var(--h) 46% 64%);
+  filter: blur(9cqmin) saturate(1.1);
+}
+.gicon > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gart--icon .gicon {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.gart--card {
+  display: flex;
+  align-items: flex-end;
+  background: var(--surface-2);
+}
+.gart__wash {
+  position: absolute;
+  inset: -30%;
+  opacity: 0.38;
+  filter: blur(36px) saturate(1.3);
+  transition: opacity var(--dur-med) ease;
+}
+.gart__wash > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gart__id {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  min-width: 0;
+}
+.gart--card .gicon {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  transition: scale var(--dur-med) var(--ease-out);
+}
+.gart__name {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- project tiles */
+/* Saves and mods lists: rows with space between, a surface on hover, no lines. */
+.llist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.llist__head {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 12px 6px 12px;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.llist__heads {
+  display: flex;
+  gap: 56px;
+  padding-right: 6px;
+}
+.litem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 8px 12px 8px 10px;
+  border-radius: var(--radius-lg);
+  transition:
+    background-color var(--dur-fast) ease,
+    opacity var(--dur-med) ease;
+}
+.litem:hover,
+.litem:focus-within {
+  background: var(--surface-1);
+}
+.litem__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-2);
+}
+.litem__art,
+.litem__letter {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+.litem__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.litem__title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.litem__note {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.litem__note.is-update {
+  color: var(--accent);
+}
+.litem__note.is-ok {
+  color: var(--ok);
+}
+.litem__note.is-bad,
+.ghealth__bad {
+  color: var(--warn);
+}
+.ghealth__ok {
+  color: var(--ok);
+}
+.gsaves__health {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--s-2);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gsaves__health svg {
+  flex: none;
+  color: var(--ok);
+}
+.gsaves__health[data-bad],
+.gsaves__health[data-bad] svg {
+  color: var(--warn);
+}
+.litem__meta {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.litem__meta .mono {
+  font-size: var(--text-xs);
+}
+.litem__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.litem__size {
+  min-width: 64px;
+  text-align: right;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.litem[data-off] .litem__text,
+.litem[data-off] .litem__icon {
+  opacity: 0.45;
+}
+.gnote {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gnote.is-warn {
+  color: var(--warn);
+}
+
+/* Builds as a list: no lines between rows, just space and a hover surface. */
+.grows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* Lists that glide when a filter changes (utils/listMoves): room for what fades out. */
+.grows--moves,
+.llist,
+.mm-grid {
+  position: relative;
+}
+.grow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px 96px auto;
+  grid-template-areas: "main by score actions" "warn warn warn warn" "prog prog prog prog";
+  align-items: center;
+  column-gap: var(--s-5);
+  padding: 10px 12px 10px 10px;
+  border-radius: var(--radius-lg);
+  transition: background-color var(--dur-fast) ease;
+}
+.grow:hover,
+.grow:focus-within {
+  background: var(--surface-1);
+}
+.grow__main {
+  grid-area: main;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+}
+.grow__main:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.grow__icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 12px;
+  transition: scale var(--dur-med) var(--ease-out);
+}
+.grow:hover .grow__icon {
+  scale: 1.04;
+}
+.grow__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.grow__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: var(--text-md, 1rem);
+  white-space: nowrap;
+}
+.grow__fav {
+  color: var(--text-3);
+}
+.grow__status {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.grow__status.is-ok,
+.grow__status.is-live {
+  color: var(--ok);
+}
+.grow__status.is-update {
+  color: var(--accent);
+}
+.grow__status.is-warn {
+  color: var(--warn);
+}
+.grow__desc {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grow__score {
+  grid-area: score;
+  font-size: var(--text-xs);
+}
+.grow__score .gscore {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.grow__actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 140px;
+}
+.grow__prog {
+  grid-area: prog;
+  padding-left: 62px;
+}
+.grow__prog:empty {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .grow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main actions" "warn warn" "prog prog";
+  }
+  .grow__verdict,
+  .grow__score {
+    display: none;
+  }
+}
+
+.gtags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.gtag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.gtag.is-mine {
+  color: var(--text);
+}
+
+/* Community score: number with a short bar */
+.gscore {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.gscore__num {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gscore__bar {
+  width: 40px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.gscore__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-3);
+}
+.gscore.is-good .gscore__bar > span {
+  background: var(--ok);
+}
+.gscore.is-fair .gscore__bar > span {
+  background: var(--warn);
+}
+.gscore.is-low .gscore__bar > span {
+  background: var(--danger);
+}
+.gscore.is-none .gscore__num {
+  color: var(--text-3);
+}
+.row__value .gscore,
+.gport .gscore {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.gport .gscore__bar,
+.row__value .gscore__bar {
+  width: 56px;
+}
+
+/* ---------------------------------------------------------------- filter bars */
+.gbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-5);
+}
+.gstack--tight {
+  gap: var(--s-5);
+}
+.gstack--tight > .gbar {
+  margin-bottom: 0;
+}
+.gchips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gchips__n {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] .gchips__n {
+  color: inherit;
+  opacity: 0.55;
+}
+.gsearch {
+  width: 240px;
+}
+.gselect {
+  width: auto;
+  height: 30px;
+  font-size: var(--text-sm);
+  border-radius: 999px;
+  padding: 0 var(--s-3);
+}
+
+/* ---------------------------------------------------------------- getting started */
+.gsteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.gstep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+/* The step number or check stands on its own, with no shape behind it. */
+.gstep__n {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin-bottom: var(--s-1);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.gstep__title {
+  font-weight: 600;
+}
+.gstep__text {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.gstep__action {
+  margin-top: auto;
+  padding-top: var(--s-2);
+}
+.gstep.is-done .gstep__n {
+  color: var(--ok);
+}
+.gstep.is-done .gstep__title {
+  color: var(--text-2);
+}
+.gstep.is-next {
+  background: var(--surface-2);
+}
+.gstep.is-next .gstep__n {
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- overview side */
+
+/* ---------------------------------------------------------------- project page */
+.gverified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--ok);
+}
+.gnotes {
+  max-height: 440px;
+  overflow: auto;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.gnotes h4 {
+  margin: var(--s-4) 0 var(--s-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text);
+}
+.gnotes > :first-child {
+  margin-top: 0;
+}
+.gnotes p {
+  margin: var(--s-2) 0;
+}
+.gnotes ul {
+  margin: var(--s-2) 0;
+  padding-left: 1.2em;
+}
+.gnotes li {
+  margin: 4px 0;
+}
+.gform {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.gform .field {
+  margin: 0;
+}
+.genv {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--s-2);
+}
+.genv__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.glog {
+  margin: 0;
+  max-height: 340px;
+  overflow: auto;
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.65;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.gversions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gversions li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  padding: 6px var(--s-5);
+}
+.gversions li:first-child {
+  border-top: 0;
+}
+.gversions__tag {
+  font-weight: 600;
+}
+.gversions__meta {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.gversions li.is-current .gversions__meta {
+  color: var(--ok);
+}
+.gversions__more {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.gversions__more:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- lists: saves, mods, folders */
+.glist__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-3) var(--s-5);
+  min-height: 68px;
+}
+.glist__item:first-child {
+  border-top: 0;
+}
+.glist__art {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+}
+.glist__art--icon {
+  display: grid;
+  place-items: center;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.glist__main {
+  flex: 1;
+  min-width: 0;
+}
+.glist__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glist__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+}
+.glist__path {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  word-break: break-all;
+}
+.glist__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.glist__item.is-off .glist__title,
+.glist__item.is-off .glist__art {
+  opacity: 0.5;
+}
+
+.gempty {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.gempty__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  background: none;
+  color: var(--text-2);
+}
+.gempty__title {
+  font-weight: 600;
+}
+.gempty__text {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.gempty > .btn {
+  margin-left: auto;
+}
+
+/* Pick one option in a dialog */
+.gpick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gpick__opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.gpick__opt.is-on {
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+.gpick__opt input {
+  accent-color: var(--text);
+}
+
+/* ---------------------------------------------------------------- port status */
+.gstats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gstats .stat__value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gport-wrap {
+  overflow-x: auto;
+}
+.gport {
+  min-width: 860px;
+}
+.gport th:first-child,
+.gport td:first-child {
+  padding-left: var(--s-5);
+  width: 36px;
+}
+.gport th:last-child,
+.gport td:last-child {
+  padding-right: var(--s-5);
+}
+.gport tbody tr:last-child td {
+  border-bottom: 0;
+}
+.gport tbody tr:hover {
+  background: var(--surface-2);
+}
+.gport tr.is-retired td {
+  color: var(--text-3);
+}
+.gport__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gport__sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.gport__act {
+  text-align: right;
+  white-space: nowrap;
+}
+.gstage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gstage__track {
+  display: flex;
+  gap: 3px;
+}
+.gstage__track > span {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+.gstage__track > span.is-on {
+  background: var(--ok);
+}
+.gstage__text {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- settings */
+/* Settings use the full width of the hub. */
+.gsettings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-10);
+}
+/* Recommended settings: the This PC row (RecommendRow), the line under the checks (RecommendLine) and their window. */
+.grec__count {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.dialog.grec-dlg {
+  width: min(640px, calc(100vw - 48px));
+}
+.grec-dlg__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  padding-bottom: var(--s-2);
+}
+.grec-dlg__step {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.grec-dlg__eyebrow {
+  display: flex;
+  margin: 0 0 4px;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.grec-dlg__why {
+  margin: var(--s-2) 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+}
+.grec-dlg__screen {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.grec-dlg__pc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.grec-dlg__pc li {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.grec-dlg__pc b {
+  color: var(--text);
+  font-weight: 600;
+}
+.grec-dlg .segmented {
+  align-self: stretch;
+  display: flex;
+}
+.grec-dlg .segmented button {
+  flex: 1;
+  justify-content: center;
+}
+.grec-dlg__h {
+  margin: 0 0 var(--s-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.grec-dlg__quiet {
+  margin: var(--s-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.grec-dlg__h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+/* What the profile sets, as tiles four across; pointing at one says what the setting does. */
+.grec-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-6) var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* No shape behind a tile: the settings sit straight on the window */
+.grec-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: default;
+}
+.grec-tile__icon {
+  display: inline-flex;
+  margin-bottom: 10px;
+  color: var(--text-2);
+}
+.grec-tile__label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.grec-tile__value {
+  margin-top: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- recommended settings line under the checks */
+/* Straight under the health line at the same height, so hiding it brings the tabs up by one line */
+.grecline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.grecline__mark {
+  flex: none;
+  color: var(--accent);
+}
+.grecline__mark.is-ok {
+  color: var(--ok);
+}
+.grecline__say {
+  flex: none;
+  font-weight: 600;
+}
+.grecline__more {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+/* Quiet actions at the right like the health line's Details, Apply a little brighter, then the cross */
+.grecline__act {
+  flex: none;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color var(--dur-fast) ease;
+}
+.grecline__act:hover,
+.grecline__act.is-strong {
+  color: var(--text);
+}
+.grecline__act.is-strong {
+  font-weight: 600;
+}
+.grecline__act + .grecline__act {
+  margin-left: 6px;
+}
+.grecline__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.grecline__x:hover {
+  color: var(--text);
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+.grecline__act:focus-visible,
+.grecline__x:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.gbuildset,
+.gbuildset__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gbuildset__body > .segmented {
+  align-self: flex-start;
+}
+.gchip-build {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.gchip-build__icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+/* The rows bring their own space at the sides, so their text lines up with every other card's. */
+.gsettings .card:has(> .setting) {
+  padding: var(--s-1) 0;
+}
+.gsettings .setting__desc .mono {
+  font-size: var(--text-xs);
+}
+.gstate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.gstate.is-ok {
+  color: var(--ok);
+}
+.gstate.is-warn {
+  color: var(--warn);
+}
+
+/* ---------------------------------------------------------------- smaller windows */
+@media (max-width: 1300px) {
+  .gsteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gstats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .gsearch {
+    width: 100%;
+  }
+  .gbar__spacer {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .gsteps,
+  .gstats {
+    grid-template-columns: 1fr;
+  }
+  .glist__item {
+    flex-wrap: wrap;
+  }
+  .glist__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Project page: room between the launch bar and its sections */
+.ghub article > .detail-split {
+  margin-top: var(--s-10);
+}
+
+/* ---------------------------------------------------------------- your build (overview) */
+.gcur {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gcur__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) ease;
+}
+.gcur__head:hover {
+  background: var(--surface-2);
+}
+.gcur__icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 12px;
+}
+.gcur__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gcur__name {
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+.gcur__ver {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gcur__ver.is-update {
+  color: var(--ok);
+}
+.gcur__go {
+  color: var(--text-3);
+}
+.gcur__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3) var(--s-4);
+  margin: 0;
+}
+.gcur__facts dt {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.gcur__facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.gcur__label {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  margin-bottom: 6px;
+}
+.gcur__notes ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+/* ---------------------------------------------------------------- Play */
+.gplay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--s-8);
+  align-items: start;
+}
+.gplay__main,
+.gplay__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  min-width: 0;
+}
+.gplay .gsec {
+  margin: 0;
+}
+/* Nothing to show beside each other yet (no build, nothing played): no empty band either. */
+.gplay:not(:has(.gsec)) {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .gplay {
+    grid-template-columns: 1fr;
+  }
+}
+.gcur__fit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gabout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--s-8);
+  align-items: start;
+}
+.gabout__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gabout__text .gprose {
+  margin: 0;
+}
+.gabout__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-6);
+  margin: 0;
+}
+.gabout__facts dt {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.gabout__facts dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+}
+.gabout__rating {
+  grid-column: 1 / -1;
+}
+@media (max-width: 900px) {
+  .gabout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The log: newest line at the bottom; older lines fade out under the top edge. */
+.glogbox {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.glogbox .glog {
+  -webkit-mask-image: linear-gradient(transparent, #000 56px);
+  mask-image: linear-gradient(transparent, #000 56px);
+}
+.glog__latest {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  box-shadow: var(--shadow-pop);
+  animation: fade-in 160ms ease;
+}
+
+/* What belongs to the chosen build fades in where it stands when you pick another build. */
+.gpanel-sec--swap {
+  animation: gswap-in 180ms ease-out both;
+}
+/* A view changing for another rises a little into place as it fades in, like a tab. */
+.gswap {
+  animation: gswap-rise 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes gswap-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* The slot a build's button sits in (ProjectAction): it resizes, smoothly, as the button changes. */
+.gaction-slot {
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+}
+/* A build's button turning into another one: the new label fades in at full size. */
+.gaction[data-swap],
+.gupdate[data-swap] {
+  animation: gaction-in 180ms ease-out;
+}
+@keyframes gaction-in {
+  from {
+    opacity: 0.35;
+  }
+}
+@keyframes gswap-in {
+  from {
+    opacity: 0;
+  }
+}
+.gvers li {
+  transition: background-color 160ms ease;
+}
+
+/* Every tab is at least a window tall under the tab bar, so switching keeps the bar where it is. */
+.ghub__body {
+  min-height: calc(100vh - var(--titlebar-h));
+}
+
+/* ---------------------------------------------------------------- recent */
+.gact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.gact__day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.gact__date {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.gact__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gact__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  padding: 6px var(--s-2);
+  margin: 0 calc(var(--s-2) * -1);
+  border-radius: var(--radius-md);
+  transition: background-color var(--dur-fast) ease;
+}
+.gact__item:hover {
+  background: var(--surface-1);
+}
+.gact__art {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+}
+.gact__art--none {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+.gact__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gact__who {
+  font-weight: 500;
+  font-size: var(--text-sm);
+}
+.gact__what {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gact__what.is-error {
+  color: var(--danger);
+}
+.gact__time {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.gact__more {
+  align-self: flex-start;
+  margin-top: var(--s-2);
+}
+
+/* ---------------------------------------------------------------- PC setup */
+.gstep.is-warn .gstep__n {
+  color: var(--warn);
+}
+.gstep.is-warn .gstep__title {
+  color: var(--text);
+}
+.gstep__warnbtn {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
+}
+.gstep__warnbtn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--warn) 28%, transparent);
+}
+.gpc__sec + .gpc__sec {
+  margin-top: var(--s-5);
+}
+.gpc__head {
+  margin-bottom: var(--s-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.gpc__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gpc__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 56px;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.gpc__icon {
+  flex: none;
+  color: var(--text-3);
+}
+.gpc__icon.is-ok {
+  color: var(--ok);
+}
+.gpc__icon.is-warn {
+  color: var(--warn);
+}
+.gpc__text {
+  flex: 1;
+  min-width: 0;
+}
+.gpc__title {
+  font-weight: 500;
+}
+.gpc__detail {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.gpc__row .btn {
+  flex: none;
+}
+.gpc__foot {
+  margin-top: var(--s-4);
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.gpc__turn {
+  animation: spin 0.8s linear infinite;
+}
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"] .gpc__turn {
+  animation-duration: 2.4s;
+}
+
+/* Typing to a running build, under its log. */
+.glog-input {
+  display: flex;
+  gap: var(--s-2);
+}
+.glog-input .input {
+  flex: 1;
+  min-width: 0;
+}
+.grun__answer {
+  flex: none;
+  margin-left: auto;
+}
+.grun__answer + .grun__stop {
+  margin-left: 0;
+}
+.gpc__verified {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ok);
+}
+
+/* ---------------------------------------------------------------- add a build you already have */
+.gadopt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.gadopt__dir {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gadopt__list {
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+/* How much, how fast and how long is left, in a quiet line while a build downloads. */
+.gdetail {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  animation: fade-in 200ms ease;
+}
+.grow__prog.gdetail {
+  margin-top: 4px;
+}
+.gdetail--page {
+  display: block;
+  margin-top: var(--s-3);
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------- what to try when a build stops */
+
+/* A form inside a dialog: no card around it. */
+.gform--plain {
+  gap: var(--s-4);
+}
+.gform--plain .gline {
+  flex-wrap: nowrap;
+}
+.gform__grow {
+  flex: 1;
+  min-width: 0;
+}
+.gform--plain .gadopt__dir {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- saves */
+/* The save in use: a light green wash and a green check where "Use this" would be. */
+.gsave[data-on] {
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+.gsave[data-on]:hover,
+.gsave[data-on]:focus-within {
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface-1));
+}
+.gsave[data-on] .gsave__icon {
+  color: var(--ok);
+}
+.gsave__using {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--ok);
+}
+.gopt__title .litem__note {
+  margin-left: 8px;
+}
+
+/* ---------------------------------------------------------------- small things fade in place */
+.gfade {
+  animation: gswap-in 200ms ease-out both;
+}
+
+/* ---------------------------------------------------------------- health check before Play */
+/* No space under it: the tabs or the recommended line follow at the same distance whichever is last */
+.ghealth {
+  min-height: 36px;
+}
+/* The space under Play belongs to Play: whichever line comes first, or none, keeps the same */
+.ghub .glaunch {
+  margin-bottom: var(--s-3);
+}
+/* The line and its cross, laid out like the recommended settings line below it */
+.ghealth__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ghealth__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.ghealth__mark {
+  flex: none;
+}
+.ghealth__mark.is-ok {
+  color: var(--ok);
+}
+.ghealth__mark.is-warn {
+  color: var(--warn);
+}
+.ghealth__mark.is-bad {
+  color: var(--danger);
+}
+.ghealth__say {
+  flex: none;
+  font-weight: 600;
+}
+.ghealth__more {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.ghealth__toggle {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  transition: color var(--dur-fast) ease;
+}
+.ghealth__line:hover .ghealth__toggle {
+  color: var(--text);
+}
+.ghealth__line:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.ghealth__list {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: var(--s-2) var(--s-4);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.ghealth__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: 6px 0;
+}
+.ghealth__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ghealth__title {
+  font-weight: 500;
+}
+.ghealth__detail {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.ghealth__item--passed {
+  min-height: 40px;
+}
+.ghealth__item[data-status="ok"] .ghealth__title {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+/* Before a serious warning is put away: each one with why it matters. */
+.gunder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gunder li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.gunder__note {
+  margin: var(--s-4) 0 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.muted + .gunder__note {
+  margin-top: 0;
+}
+.ggate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s-4);
+  color: var(--text-2);
+}
+.gclose {
+  gap: var(--s-3);
+}
+
+/* ---------------------------------------------------------------- crash doctor */
+.gdoc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5) var(--s-6) var(--s-4);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface-1));
+}
+.gdoc__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.gdoc__mark {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.gdoc__heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gdoc__when {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gdoc__title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.gdoc__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.gdoc__x:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.gdoc__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gdoc__cause {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+  max-width: 72ch;
+}
+.gdoc__evidence {
+  margin: calc(var(--s-1) * -1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gdoc__fixes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--s-2);
+}
+.gdoc__fix {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.gdoc__fix:hover {
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+}
+.gdoc__fix:active {
+  background: color-mix(in srgb, var(--text) 15%, transparent);
+}
+.gdoc__fix[data-first] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.gdoc__fix[data-first] .gdoc__fixdesc {
+  color: color-mix(in srgb, var(--accent-contrast) 72%, transparent);
+}
+.gdoc__fix[data-first]:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+.gdoc__fixtitle {
+  font-weight: 600;
+}
+.gdoc__fixdesc {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.gdoc__tools {
+  margin-left: calc(var(--s-3) * -1);
+}
+/* In the window: no card around it. */
+.dialog .gdoc__fixes {
+  grid-template-columns: 1fr;
+}
+
+/* ---------------------------------------------------------------- sessions */
+.gsess {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.gsess__nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--s-4);
+  margin: 0;
+}
+.gsess__nums dt {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gsess__nums dd {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.gsess__nums dd.is-warn {
+  color: var(--warn);
+}
+.gsess__unit {
+  margin-left: 4px;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.gsess__bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+.gsess__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gsess__delta {
+  color: var(--text-2);
+}
+.gsess__hint {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .gsess__nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.gsesstab td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gsesstab td.is-warn {
+  color: var(--warn);
+  white-space: normal;
+}
+
+/* ---------------------------------------------------------------- how a build suits this PC */
+.gfit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: var(--s-6);
+  align-items: start;
+}
+.gfit__verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gfit__label {
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+.gcur .gfit__label {
+  font-size: var(--text-md);
+}
+.gfit__label.is-good {
+  color: var(--ok);
+}
+.gfit__label.is-fair {
+  color: var(--warn);
+}
+.gfit__label.is-bad {
+  color: var(--danger);
+}
+.gfit__label.is-unknown {
+  color: var(--text-2);
+}
+.gfit__why {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gfit__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0;
+}
+.gfit__facts dt {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.gfit__facts dd {
+  margin: 3px 0 0;
+}
+@media (max-width: 900px) {
+  .gfit {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Build rows: the verdict in place of the author. */
+.grow__verdict {
+  grid-area: by;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.grow__vlabel {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.grow__vlabel.is-good {
+  color: var(--ok);
+}
+.grow__vlabel.is-fair {
+  color: var(--warn);
+}
+.grow__vlabel.is-bad {
+  color: var(--danger);
+}
+.grow__vlabel.is-unknown {
+  color: var(--text-2);
+}
+.grow__vwhy {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.grow__ver {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+/* ---------------------------------------------------------------- storage */
+.gstore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+/* The builds and the settings under them are two cards. */
+.gstore + .card {
+  margin-top: var(--s-3);
+}
+.gstore__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+}
+.gstore__art {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+}
+.gstore__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gstore__name {
+  font-weight: 500;
+}
+.gstore__meta {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Community mods (Portwatch): the creator's own icon, and the facts line under the summary. */
+.litem__art {
+  display: block;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.litem__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+.linklike:hover {
+  opacity: 0.75;
+}
+
+/* ------------------------------------------------------------------ mod market (ModMarket.tsx) */
+.mm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.mm-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  padding: var(--s-8) 0;
+  color: var(--text-3);
+}
+
+/* The featured mods, laid out like the store's featured games but sized for the hub; the picture opens the mod. */
+.mm-feat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 19vw, 250px);
+  align-items: stretch;
+  gap: var(--s-4);
+}
+.mm-feat__stage {
+  position: relative;
+  aspect-ratio: 16 / 7;
+  max-height: 460px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  clip-path: inset(0 round var(--radius-lg));
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.mm-feat__stage > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 700ms var(--ease-out);
+}
+.mm-feat__stage:hover > img:last-of-type {
+  transform: scale(1.02);
+}
+.mm-feat__shade {
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(5, 5, 5, 0.94) 0%, rgba(5, 5, 5, 0.74) 38%, transparent 78%),
+    linear-gradient(0deg, rgba(5, 5, 5, 0.7) 0%, transparent 45%);
+}
+.mm-feat__body {
+  position: absolute;
+  left: var(--s-8);
+  bottom: var(--s-8);
+  width: min(480px, 52%);
+  color: #f5f5f5;
+}
+.mm-feat__eyebrow {
+  display: inline-block;
+  margin-bottom: var(--s-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(245, 245, 245, 0.75);
+}
+.mm-feat__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.4vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.mm-feat__desc {
+  margin: var(--s-3) 0 0;
+  color: rgba(245, 245, 245, 0.82);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mm-feat__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+.mm-feat__more {
+  color: #f5f5f5;
+}
+.mm-feat__meta {
+  flex-basis: 100%;
+  color: rgba(245, 245, 245, 0.7);
+}
+.mm-feat__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mm-feat__pick {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.mm-feat__pick:hover {
+  background: var(--surface-1);
+  color: var(--text);
+}
+.mm-feat__pick.is-active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.mm-feat__pick-title {
+  min-width: 0;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mm-feat__progress {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.05);
+  transform-origin: left;
+  animation: featured-progress 9s linear forwards;
+  pointer-events: none;
+}
+@media (max-width: 1100px) {
+  .mm-feat {
+    grid-template-columns: 1fr;
+  }
+  .mm-feat__list {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mm-feat__pick {
+    width: 220px;
+  }
+}
+
+/* Rows of mods under a title, and the title over every mod, spaced like the store's. */
+.mm-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-10);
+}
+.mm-shelf,
+.mm-all {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.mm-all {
+  scroll-margin-top: 96px;
+}
+.mm-shelf__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.mm-shelf__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.mm-shelf__count {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.mm-shelf__all {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.mm-row {
+  display: grid;
+}
+
+/* Filters and sort. */
+.mm-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mm-bar .mm-sort,
+.mm-shelf__head .mm-sort {
+  flex: none;
+  width: auto;
+  min-width: 176px;
+}
+
+/* The cards: open like the store's, so only the art has a shape. */
+.mm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 32px 24px;
+}
+.mm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+.mm-card:focus-visible {
+  outline: none;
+}
+.mm-card:focus-visible .mm-card__media {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.mm-card__media {
+  display: block;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 6px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+/* The same lift, lean and light as covers in the library (motion.css, utils/lean). */
+@media (hover: hover) and (pointer: fine) {
+  .mm-card__media {
+    transition:
+      transform 420ms cubic-bezier(0.23, 1, 0.32, 1),
+      box-shadow 420ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mm-card:hover .mm-card__media {
+    transform: perspective(900px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
+    box-shadow: 0 22px 40px -18px rgb(0 0 0 / 0.75);
+    transition-duration: 260ms;
+    will-change: transform;
+  }
+}
+.mm-card__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.mm-card__art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mm-card__art > img[data-late] {
+  animation: gswap-in 320ms ease-out both;
+}
+.mm-card__mark {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.mm-card__mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mm-card__letter {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.92);
+}
+.mm-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+}
+.mm-card__title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+}
+.mm-card__title > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mm-card__sum {
+  margin: 0;
+  min-height: 2.9em;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Installed, on the featured mod. */
+.mm-card__flag {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.72);
+  color: #f5f5f5;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Bits shared by cards, spotlight and page. */
+.mm-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-3);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.mm-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mm-verified {
+  flex: none;
+  color: var(--accent);
+}
+.mm-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.mm-likes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-works {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mm-works.is-ok {
+  color: var(--ok);
+}
+.mm-works.is-mixed {
+  color: var(--warn);
+}
+.mm-done {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.mm-reports {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-reports li {
+  display: grid;
+  grid-template-columns: 140px 1fr 64px;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--text-sm);
+}
+.mm-reports__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: capitalize;
+}
+.mm-reports__bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.mm-reports__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+.mm-reports__n {
+  text-align: right;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+/* A screenshot shown large over the page. */
+.mm-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 48px 72px;
+  background: rgba(0, 0, 0, 0.88);
+  cursor: zoom-out;
+  animation: fade-in var(--dur-fast) var(--ease);
+}
+.mm-viewer__img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+.mm-viewer .mm-viewer__nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.mm-viewer .mm-viewer__nav:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.mm-viewer__nav--prev {
+  left: 20px;
+}
+.mm-viewer__nav--next {
+  right: 20px;
+}
+.mm-viewer__count {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  translate: -50% 0;
+  font-size: var(--text-sm);
+  color: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+.gbar__note {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+
+/* On a mod's page, once it's installed: on or off, and remove. */
+.mm-here {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.mm-here__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--text-sm);
+}
+.mm-here__text span {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+/* ------------------------------------------------------------------ a mod, close up (ModSheet) */
+/* A mod's page over the market: banner, actions, then two columns (screenshots and About, facts and versions). */
+.dialog.mmd {
+  width: min(1120px, calc(100vw - 96px));
+  max-height: calc(100vh - 72px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.dialog.mmd .dialog__header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  padding: 16px 16px 0 0;
+}
+.dialog.mmd .close-x {
+  background: rgba(10, 10, 12, 0.55);
+  color: #f5f5f5;
+  backdrop-filter: blur(10px);
+}
+/* The mod's name is the window's title, shown on the banner beside its icon. */
+.dialog.mmd .dialog__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.dialog.mmd .dialog__body {
+  overflow-y: auto;
+  padding: var(--s-5) var(--s-8) var(--s-8);
+}
+.mmd__by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 2px;
+  color: rgba(245, 245, 245, 0.7);
+  font-size: var(--text-sm);
+}
+.mmd__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--s-8);
+  align-items: start;
+}
+.mmd__main,
+.mmd__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  min-width: 0;
+}
+.mmd__side {
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 1000px) {
+  .mmd__cols {
+    grid-template-columns: 1fr;
+  }
+  .mmd__side {
+    position: static;
+  }
+}
+.mmd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.mmd__sum {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  color: var(--text);
+}
+.mmd__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.mmd__actions .mm-here {
+  padding: 6px 12px 6px 8px;
+}
+.mmd__into {
+  width: auto;
+  min-width: 180px;
+}
+.mmd__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.mmd__facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.mmd__facts dt {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.mmd__facts dd {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mmd__facts dd.is-ok {
+  color: var(--ok);
+}
+.mmd__facts dd.is-mixed {
+  color: var(--warn);
+}
+.mmd__sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.mmd__h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+.mmd__count {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.mmd__fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mmd__fold svg {
+  color: var(--text-3);
+}
+.mmd__quiet {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.mmd__versions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-2) 0 0;
+  list-style: none;
+}
+.mmd__versions > li {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.mmd__versions > li.is-mine {
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface-2));
+}
+.mmd__ver-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mmd__chan {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.mmd__chan.is-pre {
+  color: var(--warn);
+}
+.mmd__chan.is-new {
+  color: var(--accent);
+}
+.mmd__chan.is-yours {
+  color: var(--ok);
+}
+.mmd__foot {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+.mm-card__when {
+  color: var(--text-3);
+}
+
+/* A market mod's name in the Installed list opens its page. */
+.litem__link {
+  color: inherit;
+  text-decoration: none;
+}
+.litem__link:hover {
+  color: var(--text-2);
+}
+
+/* ---------------------------------------------------------------- a mod's own page */
+.mmp {
+  max-width: 1080px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.mmp__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.mmp__head .mm-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  font-size: 1.4rem;
+}
+.mmp__names {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mmp__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.mmp .mmd__by {
+  color: var(--text-3);
+}
+/* Small screenshots in a row, each opening large over the window */
+.mmp__shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+}
+.mmp__shots button {
+  display: block;
+  width: 132px;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: zoom-in;
+  transition: transform 160ms ease-out;
+}
+.mmp__shots button:active {
+  transform: scale(0.97);
+}
+.mmp__shots img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

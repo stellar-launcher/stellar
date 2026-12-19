@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Stellar README pictures</title>
+    <!-- The README's pictures: four square cards, two real screens and the download button (see render.mjs). -->
+    <script src="./capture/data.js"></script>
+    <!-- Yellowtail (Butterfly Type, SIL Open Font License): the GTA VI title's retro script. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yellowtail&display=block" />
+    <link rel="stylesheet" href="./cards.css" />
+  </head>
+  <body>
+    <!-- Every game in one place -->
+    <section class="card" id="library">
+      <header class="card__copy">
+        <h2>Every game in one place</h2>
+        <div class="marks" data-marks></div>
+      </header>
+      <div class="stage stage--wall"><div class="wall" data-wall></div></div>
+    </section>
+
+    <!-- Cinematic or Classic -->
+    <section class="card" id="looks">
+      <header class="card__copy"><h2>Cinematic or Classic</h2></header>
+      <div class="stage stage--panes">
+        <img class="pane pane--back" src="./capture/out/library.png" alt="" />
+        <img class="pane pane--front" src="./capture/out/home-expedition.png" alt="" />
+      </div>
+    </section>
+
+    <!-- Live performance -->
+    <section class="card" id="performance">
+      <header class="card__copy"><h2>See how it runs</h2></header>
+      <div class="stage stage--perf">
+        <img class="shot" data-hero="Forza Horizon 5" alt="" />
+        <div class="perf">
+          <div class="perf__fps"><b>144</b><span>fps</span></div>
+          <div class="perf__graph" data-graph></div>
+          <dl class="perf__figs">
+            <div><dd>38%</dd><dt><svg><use href="/website/assets/icons.svg#cpu" /></svg>Processor</dt></div>
+            <div><dd>91%</dd><dt><svg><use href="/website/assets/icons.svg#layers" /></svg>Graphics</dt></div>
+            <div><dd>9.2 GB</dd><dt><svg><use href="/website/assets/icons.svg#pulse" /></svg>Memory</dt></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Playtime: the month as one glowing curve -->
+    <section class="card" id="playtime">
+      <header class="card__copy"><h2>Playtime you can trust</h2></header>
+      <div class="stage stage--time">
+        <div class="glass" data-glass>
+          <svg viewBox="0 0 660 250"><path class="line" data-line /><circle class="dot" r="9" data-dot /></svg>
+          <div class="peak" data-peak><span>Saturday</span>4.6 h</div>
+          <div class="total"><b>41 h</b><span>this month</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The GTA VI section's title on a clear background for GitHub's dark and light themes -->
+    <section class="heading" id="gta-heading">
+      <img class="heading__logo" data-gta-logo alt="" />
+      <div class="heading__words">
+        <h2 class="vice">on your PC</h2>
+        <div class="with">
+          with
+          <svg viewBox="32 32 448 448"><path d="M412,52L180.3,155.16A96,96 0 0 0 123.88,232.82L110.09,364A144,144 0 0 1 270.7,283.66L313.23,292.7A6,6 0 0 1 315.51,303.42L100,460L331.7,356.84A96,96 0 0 0 388.12,279.18L401.91,148A144,144 0 0 1 241.3,228.34L198.77,219.3A6,6 0 0 1 196.49,208.58L412,52Z" /></svg>
+          <b>Stellar</b>
+        </div>
+      </div>
+    </section>
+
+    <!-- The real screens: Home and the GTA VI hub, as they are -->
+    <section class="screen" id="screen">
+      <img src="./capture/out/home.png" alt="" />
+    </section>
+    <!-- The hub like on the website: its top cut off, and Jason and Lucia standing out of it -->
+    <section class="pop" id="screen-gta">
+      <div class="pop__frame"><img src="/website/assets/shots/gta.jpg" alt="" /></div>
+      <img class="pop__cut" src="/website/assets/shots/gta-cutout.png" alt="" />
+    </section>
+
+    <!-- The download button -->
+    <section class="button" id="download">
+      <a><svg><use href="/website/assets/icons.svg#download" /></svg>Download for Windows</a>
+    </section>
+
+    <script src="./cards.js"></script>
+  </body>
+</html>

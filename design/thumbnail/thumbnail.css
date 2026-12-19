@@ -1,0 +1,110 @@
+/* Stellar 1.0's thumbnail: 960 by 540, pictured at twice the scale. */
+.thumb {
+  position: relative;
+  width: 960px;
+  height: 540px;
+  overflow: hidden;
+  background: #000;
+  color: #f5f5f5;
+  font-family: "Geist", system-ui, sans-serif;
+}
+
+/* ---- The tunnel of covers ---- */
+.scene {
+  position: absolute;
+  inset: 0;
+  perspective: 430px;
+  perspective-origin: 50% 50%;
+}
+.tunnel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+}
+/* Each cover lies on the tunnel's wall, set back by its ring; further back it sinks into the dark. */
+.tile {
+  --R: 330px;
+  --depth: 205px;
+  position: absolute;
+  left: -64px;
+  top: -96px;
+  width: 128px;
+  height: 192px;
+  max-width: none;
+  object-fit: cover;
+  border-radius: 10px;
+  backface-visibility: visible;
+  transform: translateZ(calc(170px - var(--r) * var(--depth))) rotateZ(var(--a)) translateY(var(--R)) rotateX(-90deg) scaleX(-1);
+  /* Focused partway down: the nearest covers and the far end are soft, the middle sharp. */
+  --focus: 2.4;
+  filter: blur(calc(max(0px, (var(--focus) - var(--r)) * 1.8px) + max(0px, (var(--r) - var(--focus) - 0.5) * 2.4px))) brightness(calc(0.88 - var(--r) * 0.07)) saturate(0.9);
+  /* Deeper in, the covers fade out into the dark: the tunnel has no end, it just goes on. */
+  opacity: clamp(0, 1.25 - var(--r) * 0.17, 1);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* ---- Behind the covers ---- */
+/* A misty slate sky behind the tunnel, all blurred so it has no edges. */
+.sky {
+  position: absolute;
+  inset: -40px;
+  background:
+    linear-gradient(118deg, transparent 28%, rgba(185, 198, 220, 0.14) 44%, rgba(228, 234, 244, 0.24) 50%, rgba(185, 198, 220, 0.14) 56%, transparent 72%),
+    radial-gradient(ellipse 62% 55% at 16% 10%, rgba(214, 222, 236, 0.5), rgba(150, 166, 196, 0.22) 42%, transparent 72%),
+    radial-gradient(ellipse 60% 58% at 88% 94%, rgba(118, 148, 214, 0.48), rgba(58, 82, 150, 0.2) 46%, transparent 74%),
+    radial-gradient(ellipse 50% 50% at 94% 8%, rgba(150, 170, 205, 0.22), transparent 70%),
+    #080a10;
+  filter: blur(22px);
+}
+
+/* ---- Shade ---- */
+/* Calm dark behind the title, and the frame settling into black at its edges. */
+.glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 44% 38% at 50% 51%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.55) 55%, transparent 100%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.5) 100%);
+  pointer-events: none;
+}
+
+/* ---- The title, in the middle ---- */
+.thumb__body {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.thumb__title {
+  margin: 0;
+  font-size: 88px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  /* Lit gently from above, cooling a touch towards its foot. */
+  background: linear-gradient(180deg, #fff 30%, #d6dcf2);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55));
+}
+.thumb__title span {
+  font-weight: 400;
+  background: linear-gradient(180deg, #bcc3d8 30%, #8b92ac);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.thumb__line {
+  margin: 16px 0 0;
+  padding: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}

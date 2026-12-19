@@ -1,0 +1,62 @@
+# Builds, signs and publishes a release when a v* tag is pushed, see docs/RELEASING.md
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            setup
+
+      - name: Check the key is set and the tag matches the version everywhere
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "The TAURI_SIGNING_PRIVATE_KEY secret is missing"; exit 1; fi
+          if [ -z "$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then echo "tauri.conf.json has no public update key"; exit 1; fi
+          tag="${GITHUB_REF_NAME#v}"
+          for v in "$(node -p "require('./src-tauri/tauri.conf.json').version")" "$(node -p "require('./package.json').version")" "$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"; do
+            if [ "$v" != "$tag" ]; then echo "Version $v does not match tag $tag"; exit 1; fi
+          done
+          node scripts/release-notes.mjs "$tag" > notes.md
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+      - run: npm run app:build
+
+      # Everything goes into a draft first, so the newest release is never one that's missing a file.
+      - name: Publish
+        run: |
+          pre=""; if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --title "Stellar ${GITHUB_REF_NAME#v}" --notes-file notes.md setup/dist/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false
+
+      - name: Offer it to the beta channel too
+        run: |
+          gh release view updater-beta >/dev/null 2>&1 || gh release create updater-beta --prerelease --title "Beta updates" --notes "Tells Stellar on the beta channel about the newest version. There is nothing to download here."
+          gh release upload updater-beta setup/dist/latest.json --clobber

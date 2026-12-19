@@ -1,0 +1,1173 @@
+/* ============ Stats: Overview and Activity share a header and slide the body (.st-body) ============ */
+.stats-page {
+  --st-card: var(--surface-1);
+  --st-mark: color-mix(in srgb, var(--text) 32%, transparent);
+  --st-wash: color-mix(in srgb, var(--text) 5%, transparent);
+  --st-grid: color-mix(in srgb, var(--text) 7%, transparent);
+  font-family: var(--font-ui);
+}
+
+.st-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Toolbar: period, step back and forth, filters */
+.st-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+}
+.st-step {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.st-step__label {
+  min-width: 140px;
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.st-step .icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.st-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.st-select {
+  width: auto;
+  min-width: 150px;
+  max-width: 220px;
+}
+.st-apps {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Cards */
+.st-sections,
+.st-more {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* The page fades up once as it opens, never again on a change. */
+.st-more {
+  animation: st-fade 220ms ease-out both;
+}
+.st-more {
+  margin-top: 16px;
+}
+.st-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .st-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.st-panel {
+  background: var(--st-card);
+  border-radius: 16px;
+  padding: 24px;
+  min-width: 0;
+}
+.st-panel__title {
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 20px;
+}
+.st-panel__lead {
+  margin: -8px 0 16px;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.st-panel__lead strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.st-panel__more {
+  margin: 12px 0 0 -12px;
+}
+.st-label {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.st-empty {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+/* Summary: the period's total, three figures and the chart */
+.st-summary__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+}
+.st-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.st-hero__value {
+  font-size: var(--text-4xl);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.st-hero__note {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.st-figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 8px 48px;
+  margin: 0;
+}
+.st-figures dd {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.st-figures__of {
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+.st-summary__chart {
+  position: relative;
+  margin-top: 32px;
+}
+
+/* Column chart */
+.st-chart {
+  --st-y: 44px;
+}
+.st-chart__plot {
+  position: relative;
+  height: 220px;
+  margin-left: var(--st-y);
+}
+.st-chart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--st-grid);
+}
+.st-chart__grid span {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: -8px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.st-chart__cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.st-chart__col {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 6px 6px 0 0;
+  outline: none;
+}
+.st-chart__col:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+.st-chart__bar {
+  display: block;
+  width: min(24px, 58%);
+  border-radius: 4px 4px 0 0;
+  background: var(--st-mark);
+  transform-origin: bottom;
+  /* New days rise into place; the same days with other numbers grow or shrink to them. */
+  animation: st-rise 560ms var(--ease-out) both;
+  transition:
+    height 420ms var(--ease-out),
+    background-color var(--dur-fast) ease;
+}
+.st-chart[data-many] .st-chart__bar {
+  width: min(18px, 64%);
+}
+.st-chart__col.is-current .st-chart__bar,
+.st-chart__col:hover .st-chart__bar,
+.st-chart__col:focus-visible .st-chart__bar {
+  background: var(--text);
+}
+.st-chart__axis {
+  display: flex;
+  margin: 10px 0 0 var(--st-y);
+}
+.st-chart__axis span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: visible;
+}
+.st-chart__axis span.is-future {
+  opacity: 0.55;
+}
+.st-chart__empty {
+  position: absolute;
+  inset: 0 0 26px 44px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* Ranked rows with a thin bar: most played, storage */
+.st-rank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.st-rank__row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+a.st-rank__row {
+  text-decoration: none;
+}
+.st-rank__row:hover {
+  background: var(--st-wash);
+}
+.st-rank__row--static {
+  cursor: default;
+}
+.st-rank__row--static:hover {
+  background: none;
+}
+.st-rank__art {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.st-rank__art--none {
+  background: none;
+}
+.st-rank__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.st-rank__main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.st-rank__name {
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-rank__track {
+  display: block;
+  height: 6px;
+}
+.st-rank__track i {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: 3px;
+  background: var(--st-mark);
+  transition:
+    width 420ms var(--ease-out),
+    background-color var(--dur-fast) ease;
+}
+.st-rank__row:hover .st-rank__track i {
+  background: var(--text);
+}
+.st-rank__val {
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Highlights */
+.st-highs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 24px;
+  margin: 0;
+}
+.st-highs dd {
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-highs dd.st-highs__sub {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+/* More stats */
+.st-more-btn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 24px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.st-more-btn:hover {
+  background: var(--st-wash);
+  color: var(--text);
+}
+.st-more-btn svg {
+  transition: rotate var(--dur-med) var(--ease-out);
+}
+.st-more-btn[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+/* Heat cells: when you play, past year */
+.st-heat {
+  display: block;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  transition: background-color 320ms ease;
+}
+.st-heat--1 {
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+.st-heat--2 {
+  background: color-mix(in srgb, var(--text) 34%, transparent);
+}
+.st-heat--3 {
+  background: color-mix(in srgb, var(--text) 58%, transparent);
+}
+.st-heat--4 {
+  background: var(--text);
+}
+.st-heat--future {
+  background: transparent;
+}
+.st-habits {
+  display: grid;
+  gap: 6px;
+}
+.st-habits__row {
+  display: grid;
+  grid-template-columns: 84px repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+.st-habits__day {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.st-habits__label {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.st-habits .st-heat {
+  height: 32px;
+}
+.st-habits .st-heat:hover,
+.st-cal__grid .st-heat:not(.st-heat--future):hover {
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+}
+
+.st-cal {
+  overflow-x: auto;
+}
+.st-cal__inner {
+  min-width: 720px;
+}
+.st-cal__months {
+  display: grid;
+  grid-template-columns: repeat(53, 1fr);
+  margin-left: 36px;
+  height: 18px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.st-cal__months span {
+  white-space: nowrap;
+}
+.st-cal__body {
+  display: flex;
+  gap: 8px;
+}
+.st-cal__days {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  align-items: center;
+  width: 28px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.st-cal__grid {
+  flex: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 1fr);
+  grid-template-columns: repeat(53, 1fr);
+  gap: 3px;
+}
+.st-cal__grid .st-heat {
+  aspect-ratio: 1;
+  border-radius: 3px;
+}
+.st-cal__legend {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.st-cal__legend span {
+  margin: 0 4px;
+}
+.st-cal__legend .st-heat {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.st-note {
+  margin: 32px 0 0;
+  max-width: 72ch;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+.st-note a {
+  color: var(--text-2);
+}
+
+/* ============ Activity ============ */
+/* The feed with the last 30 days at a glance beside it, which stays in view while the feed scrolls. */
+.act-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 360px);
+  gap: 28px;
+  align-items: start;
+}
+.act-side {
+  position: sticky;
+  top: calc(var(--titlebar-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .act-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .act-side {
+    position: static;
+    order: -1;
+  }
+}
+.act-glance__nums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 16px;
+  margin: 0;
+}
+.act-glance__nums dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.act-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.act-cal__head {
+  padding-bottom: 4px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.act-cal__day {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.act-cal__day.st-heat--3,
+.act-cal__day.st-heat--4 {
+  color: var(--bg);
+  font-weight: 600;
+}
+.act-cal__day[data-today] {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.act-cal__day[data-future] {
+  opacity: 0.4;
+}
+.st-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  animation: st-fade 220ms ease-out both;
+}
+.st-day__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 18px;
+  margin-bottom: 10px;
+}
+.st-day__head h2 {
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.st-day__head span {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.st-day__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--st-card);
+  border-radius: 16px;
+}
+.st-act {
+  display: grid;
+  grid-template-columns: 72px 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) ease;
+}
+a.st-act:hover,
+a.st-act:focus-visible {
+  background: var(--st-wash);
+}
+.st-act__time {
+  font-size: 12.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.st-act__art,
+.st-act__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.st-act__art {
+  background: var(--surface-3);
+}
+.st-act__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.st-act__icon {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+}
+.st-act__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.st-act__title {
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-act__what {
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-act__what.is-problem {
+  color: var(--danger);
+}
+.st-act__val {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.st-act__val--live {
+  color: var(--ok);
+}
+.st-older {
+  align-self: center;
+}
+
+/* Tooltip, rendered into <body> above every layer. Value first, then what it is. */
+.float-tip {
+  position: fixed;
+  z-index: 2000;
+  transform: translate(-50%, calc(-100% - 10px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-pop);
+  animation: tip-in 120ms ease-out;
+}
+.float-tip strong {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes st-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Bars grow from a stub, not from nothing, and fade in as they do. */
+@keyframes st-rise {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0.4;
+  }
+}
+
+/* ============ Stat cards (Fortnite island stats reuse these) ============ */
+.panel {
+  background: var(--st-card);
+  border-radius: 16px;
+  padding: 18px 20px 20px;
+  min-width: 0;
+}
+.panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.panel__head h2 {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.panel__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.panel__empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+@media (max-width: 1000px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chip--live {
+  color: #7ee2a8;
+  background: rgba(126, 226, 168, 0.12);
+}
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.delta--up {
+  color: #7ee2a8;
+  background: rgba(126, 226, 168, 0.1);
+}
+.delta--down {
+  color: #f19a9a;
+  background: rgba(241, 154, 154, 0.1);
+}
+.delta__vs {
+  color: var(--text-3);
+}
+.scards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1100px) {
+  .scards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.scard {
+  background: var(--st-card);
+  border-radius: 16px;
+  padding: 14px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.scard__head {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.scard__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+.scard__value {
+  font-family: var(--font-ui);
+  font-size: clamp(22px, 2.1vw, 28px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.scard__aside {
+  flex-shrink: 0;
+}
+.scard__foot {
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+}
+.scard__note {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.scard__note strong {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.spark {
+  width: 96px;
+  height: 36px;
+  overflow: visible;
+}
+.spark__line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1s var(--ease) 200ms forwards;
+}
+.ring {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ring__track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 4;
+}
+.ring__val {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dasharray 900ms var(--ease);
+}
+.ring span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Also used by the island chart (games.css). */
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Small tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.tiles .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--st-card);
+  min-width: 0;
+}
+.tiles .tile strong {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.tiles .tile__sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"] .stats-page *,
+[data-motion="reduced"] .stats-page *::before {
+  animation: none !important;
+}
+[data-motion="reduced"] .spark__line {
+  stroke-dashoffset: 0;
+}
+[data-motion="reduced"] .stats-page * {
+  animation: none !important;
+}
+[data-motion="reduced"] .spark__line {
+  stroke-dashoffset: 0;
+}
+
+/* ---------------------------------------------------------------- live performance */
+/* A running game: the frame rate large with its graph, then four smaller readings, lines white and softly filled. */
+.lperf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.lperf__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.lperf__head .section-title {
+  margin: 0;
+}
+.lperf__toggle {
+  margin-left: auto;
+}
+/* The graphs fold open under the figures (Fold), so the page below glides down with them. */
+.lperf__graphs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding-top: var(--s-3);
+}
+/* The plain figures: one panel, the readings side by side, figure on top and its name under. */
+.lperf__figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4) var(--s-10);
+  margin: 0;
+  padding: var(--s-5) var(--s-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.lperf__fig {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.lperf__fig dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.lperf__fig dt svg {
+  flex: none;
+}
+.lperf__fig dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.lperf__fig--lead dd {
+  font-size: 2rem;
+}
+.lperf__unit {
+  margin-left: 6px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.lperf__fps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--s-6);
+  padding: var(--s-5) var(--s-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.lperf__fps-num {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  column-gap: 8px;
+}
+.lperf__fps-facts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0;
+}
+.lperf__fps-facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.lperf__fps-facts dt {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.lperf__fps-facts dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.lperf__fps-chart {
+  height: 150px;
+}
+.lperf__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s-2);
+}
+.lperf__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--s-4) var(--s-5) 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.lperf__metric-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--text-sm);
+}
+.lperf__metric-label {
+  color: var(--text-2);
+}
+.lperf__metric-note {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The small graph runs to the panel's edges, under the number. */
+.lperf__spark {
+  height: 56px;
+  margin: 6px calc(var(--s-5) * -1) 0;
+  width: calc(100% + var(--s-5) * 2);
+}
+.lperf__chart {
+  display: block;
+  width: 100%;
+  color: var(--text);
+  overflow: visible;
+}
+.lperf__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lperf__guide {
+  stroke: var(--text);
+  stroke-opacity: 0.08;
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+@media (max-width: 900px) {
+  .lperf__fps {
+    grid-template-columns: 1fr;
+  }
+}
+.page--detail .lperf {
+  margin-top: var(--s-8);
+}
+.gstack > .lperf {
+  margin-top: 0;
+}

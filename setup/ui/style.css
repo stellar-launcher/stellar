@@ -1,0 +1,291 @@
+/* Stellar Setup. Same type as the app (Geist), black stage, white and grey with a little blue. */
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/Geist-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --font-ui: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --text: #f3f3f4;
+  --muted: #a6a8b0;
+  --faint: #5c5c63;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --page-in: 520ms;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+#field { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Fine static grain over everything keeps the light from banding and gives it some tooth. */
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.028;
+  mix-blend-mode: screen;
+  background-size: 160px 160px;
+}
+
+#mark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Title bar: drag anywhere, two bare icons at the right. */
+.bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 48px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px;
+  z-index: 10;
+}
+.win {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  border-radius: 10px;
+  transition: color 160ms var(--ease);
+}
+.win svg { width: 18px; height: 18px; }
+.win:hover { color: var(--text); }
+.win[hidden] { display: grid; visibility: hidden; }
+body.busy #close { opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease); }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 3px; }
+
+/* Pages */
+main { position: fixed; inset: 0; pointer-events: none; }
+.page {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.page.active { visibility: visible; pointer-events: auto; }
+
+.centre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 206px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.centre.options { top: 116px; }
+/* Buttons hold their place whatever the text above them wraps to. */
+.centre:not(.options) .actions { position: absolute; left: 0; right: 0; top: 130px; margin-top: 0; }
+
+.title {
+  font-size: 46px;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.032em;
+}
+.title.small { font-size: 26px; letter-spacing: -0.02em; }
+.line {
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 460px;
+}
+.line.wide { max-width: 480px; }
+.note { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.note[hidden] { display: block; visibility: hidden; }
+
+.actions {
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pill {
+  height: 46px;
+  min-width: 148px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3f3f4;
+  color: #09090b;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 180ms var(--ease);
+}
+.pill:hover { background: #fff; }
+.pill:active { background: #dcdce0; }
+
+.link {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+  transition: color 160ms var(--ease);
+}
+.link:hover { color: var(--text); }
+
+.fine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* Options: a soft glass panel over the light. */
+.panel {
+  margin-top: 26px;
+  width: 520px;
+  padding: 6px 8px;
+  border-radius: 18px;
+  background: rgba(22, 24, 30, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(22px) saturate(1.2);
+  text-align: left;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 8px 12px 8px 16px;
+}
+.row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row-label { font-size: 14px; font-weight: 500; color: var(--text); }
+.row-value {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 360px;
+  user-select: text;
+}
+.ghost {
+  flex: none;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 160ms var(--ease);
+}
+.ghost:hover { background: rgba(255, 255, 255, 0.14); }
+.ghost[hidden] { display: none; }
+
+.switch {
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background-color 220ms var(--ease);
+}
+.switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #c9c9cf;
+  transition: transform 260ms var(--ease), background-color 220ms var(--ease);
+}
+.switch[aria-checked="true"] { background: #f3f3f4; }
+.switch[aria-checked="true"] span { transform: translateX(16px); background: #09090b; }
+
+/* Installing: Epic style, at the bottom over the dark side of the planet. */
+.progress {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 34px;
+}
+.progress-head { display: flex; justify-content: space-between; align-items: baseline; }
+.progress-title { font-size: 16px; font-weight: 600; color: #fff; }
+.progress-pct { font-size: 15px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+.track {
+  position: relative;
+  margin-top: 12px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: visible;
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: #fff;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  will-change: transform;
+}
+.status { margin-top: 12px; height: 20px; font-size: 14px; color: #c6c9d1; }
+.status span { display: inline-block; transition: opacity 200ms var(--ease); }
+.status span.swap { opacity: 0; }
+
+/* Intro: text fades in place after the mark has formed. */
+.reveal { transition: opacity 700ms var(--ease); }
+body.intro .reveal { opacity: 0; }
+body.intro .r1 { transition-delay: 0ms; }
+.r2 { transition-delay: 120ms; }
+.r3 { transition-delay: 240ms; }
+.r4 { transition-delay: 420ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .pill, .switch, .switch span, .status span { transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+.rm .reveal, .rm .pill, .rm .switch, .rm .switch span, .rm .status span { transition-duration: 1ms !important; transition-delay: 0ms !important; }
+
+.row[hidden] { display: none; }
+.options .line { margin-top: 10px; font-size: 15px; }
+.options .actions { flex-direction: row-reverse; gap: 18px; margin-top: 30px; }

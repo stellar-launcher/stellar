@@ -1,0 +1,44 @@
+[package]
+name = "stellar-setup"
+version = "1.0.0"
+description = "Stellar Setup: the branded installer that runs Stellar's NSIS installer underneath"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+# Standalone crate: not part of src-tauri, and builds into its own target folder.
+[workspace]
+
+[[bin]]
+name = "stellar-setup"
+path = "src/main.rs"
+
+[dependencies]
+tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
+wry = { version = "0.58", default-features = false, features = ["os-webview"] }
+rfd = { version = "0.18", default-features = false }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.60", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3"
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

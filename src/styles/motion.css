@@ -1,0 +1,441 @@
+/* Stellar motion: one set of curves and timings; text and its icons never scale or nudge (see tokens.css). */
+
+:root {
+  /* Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: var(--ease-out);
+
+  /* Timings */
+  --dur-press: 140ms;
+  --dur-fast: 150ms;
+  --dur-med: 220ms;
+  --dur-slow: 320ms;
+}
+
+/* ============ Press feedback: anything pressable gives a little ============ */
+.btn,
+.icon-btn,
+.nav-item,
+.chip,
+.seg button,
+.page-tabs__tab,
+.menu__item,
+.tile {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) ease,
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease;
+}
+/* Labelled buttons darken under the press instead of shrinking, so the label stays put. */
+.btn:active:not(:disabled),
+.chip:active,
+.seg button:active,
+.page-tabs__tab:active {
+  box-shadow: inset 0 0 0 100px color-mix(in srgb, #000 16%, transparent);
+}
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+/* Wide items (navigation, menu rows) darken when pressed instead of shrinking. */
+.nav-item:active,
+.menu__item:active {
+  background: var(--surface-3);
+}
+.tile:active {
+  opacity: 0.86;
+}
+
+/* ============ Switch: the thumb settles softly and stretches while held ============ */
+.switch {
+  transition:
+    background-color var(--dur-med) ease,
+    border-color var(--dur-med) ease;
+}
+.switch::after {
+  transition:
+    transform var(--dur-med) var(--ease-out),
+    width var(--dur-press) var(--ease-out),
+    background-color var(--dur-med) ease;
+}
+.switch:active:not(:disabled)::after {
+  width: 20px;
+}
+.switch[aria-checked="true"]:active:not(:disabled)::after {
+  transform: translateX(12px);
+}
+
+/* ============ Tabs ============ */
+.tab[aria-selected="true"]::after,
+.tab[aria-current="page"]::after {
+  animation: underline-in var(--dur-med) var(--ease-out);
+}
+@keyframes underline-in {
+  from {
+    transform: scaleX(0.4);
+    opacity: 0;
+  }
+}
+
+/* ============ Pages: the leaving page is a picture, the arriving one live (PageRoutes, App.tsx) ============ */
+html[data-vt="page"]::view-transition-old(root),
+html[data-vt="tab"]::view-transition-old(root) {
+  display: none;
+}
+html[data-vt="page"]::view-transition-new(root),
+html[data-vt="tab"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-vt="page"]::view-transition-group(page),
+html[data-vt="tab"]::view-transition-group(page) {
+  animation-duration: 0s;
+  /* The page leaving never slides over the title bar. */
+  clip-path: inset(0);
+}
+html[data-vt="page"]::view-transition-old(page),
+html[data-vt="tab"]::view-transition-old(page),
+html[data-vt="tab"]::view-transition-old(vt-body) {
+  mix-blend-mode: normal;
+}
+/* The page leaving is gone as the new one starts to show (120ms, App.tsx). */
+html[data-vt="page"]::view-transition-old(page) {
+  animation: vt-leave 140ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+/* Another look (Settings): the whole window crossfades from the old look to the new one. */
+/* The new picture lies over the old one, so it's the new look that fades in. */
+html[data-vt="look"]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-vt="look"]::view-transition-new(root) {
+  animation: vt-fade-in 560ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  mix-blend-mode: normal;
+}
+/* Cinematic: the leaving picture has a hole for the floating rail (--vt-hole, App.tsx) so the live rail shows. */
+html[data-vt][data-cinematic="on"]::view-transition-group(page),
+html[data-vt][data-cinematic="on"]::view-transition-group(vt-body) {
+  clip-path: var(--vt-hole, inset(0));
+}
+/* Cinematic: the leaving page holds still, then fades over the new one so its art is drawn first. */
+html[data-vt="page"][data-cinematic="on"]::view-transition-old(page) {
+  animation: vt-cine-leave 460ms cubic-bezier(0.4, 0, 0.2, 1) 40ms both;
+}
+@keyframes vt-cine-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-leave {
+  to {
+    opacity: 0;
+    transform: translateY(var(--vt-out, -14px));
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A tab: the old picture keeps its own size and is gone before the new one shows (100ms, App.tsx). */
+html[data-vt="tab"]::view-transition-old(vt-body) {
+  inline-size: auto;
+  block-size: auto;
+}
+html[data-vt="tab"]::view-transition-group(vt-body) {
+  animation-duration: 0s;
+}
+html[data-vt="tab"]::view-transition-old(page),
+html[data-vt="tab"]::view-transition-old(vt-body) {
+  animation: vt-slide-out 100ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes vt-slide-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--vt-x, 0px) * -0.6), calc(var(--vt-y, 0px) * -0.6));
+  }
+}
+
+/* Shelves and grids have no entry animation: they arrive with their page or tab, and a stagger would double up. */
+
+/* Artwork fades in when it arrives instead of popping. */
+/* Images keep their hover zoom: this rule would otherwise replace the zoom's own transition. */
+img[data-fade] {
+  transition:
+    opacity 360ms ease,
+    transform 600ms var(--ease-out),
+    scale 600ms var(--ease-out),
+    filter 360ms ease;
+}
+img[data-fade]:not([data-loaded]) {
+  opacity: 0;
+}
+
+/* Under the pointer the cover lifts and leans (GameTile sets --rx and --ry) with Play riding along; names stay put. */
+@media (hover: hover) and (pointer: fine) {
+  .tile-wrap .tile__art,
+  .tile-wrap .tile__play-layer {
+    transform: perspective(900px) translateY(0) rotateX(0deg) rotateY(0deg) scale(1);
+    transition:
+      transform 420ms cubic-bezier(0.23, 1, 0.32, 1),
+      box-shadow 420ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .tile-wrap:hover .tile__art,
+  .tile-wrap:hover .tile__play-layer,
+  .tile-wrap:has(.tile:focus-visible) .tile__art,
+  .tile-wrap:has(.tile:focus-visible) .tile__play-layer {
+    transform: perspective(900px) translateY(-6px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.03);
+    transition-duration: 260ms;
+    will-change: transform;
+  }
+  .tile-wrap:hover .tile__art {
+    box-shadow: 0 22px 40px -18px rgb(0 0 0 / 0.75);
+  }
+}
+
+/* ============ Overlays ============ */
+/* Windows and menus fade in where they stand: growing into place snapped their text by a pixel at the end. */
+.dialog {
+  animation: dialog-in 180ms ease-out;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.menu {
+  animation: menu-in 130ms ease-out;
+}
+.menu.is-closing {
+  animation: menu-out 120ms ease forwards;
+  pointer-events: none;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The inbox unfolds down from the bell, opening from its top edge as it fades; it closes with a quick fade. */
+.notifs {
+  animation:
+    notifs-in 200ms ease-out,
+    notifs-unfold 280ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.notifs.is-closing {
+  animation: notifs-out 140ms ease forwards;
+  pointer-events: none;
+}
+@keyframes notifs-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes notifs-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes notifs-unfold {
+  from {
+    clip-path: inset(0 0 72% 0 round 18px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 18px);
+  }
+}
+
+/* Toasts fade in, and fade out as their slot folds away. */
+.toast {
+  animation: toast-in 200ms ease-out;
+  transition: opacity 160ms ease;
+}
+.toast-slot[data-leaving] > .toast {
+  opacity: 0;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.tooltip {
+  animation: tooltip-in 140ms var(--ease-out);
+}
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A quicker spinner reads as a quicker app. */
+.spinner {
+  animation-duration: 0.6s;
+}
+
+/* First start (the welcome screen) lives in onboarding.css. */
+
+/* ============ Icon swap: the shown icon is sharp, the others blurred and smaller, reading as a morph ============ */
+.iswap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  font-size: 16px;
+}
+.iswap__i {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  scale: 0.25;
+  filter: blur(4px);
+  transition:
+    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 200ms ease;
+}
+.iswap[data-show="a"] > [data-i="a"],
+.iswap[data-show="b"] > [data-i="b"],
+.iswap[data-show="c"] > [data-i="c"] {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0);
+}
+
+/* Trailer controls arrive with a small pop when playback starts. */
+.trailer__btn--in {
+  animation: tbtn-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.trailer__btn--in + .trailer__btn--in {
+  animation-delay: 40ms;
+}
+@keyframes tbtn-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+.trailer__btn--wide {
+  animation: tbtn-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.trailer__btn {
+  transition:
+    background-color 160ms ease,
+    scale 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.trailer__btn:active {
+  scale: 0.94;
+}
+
+/* ============ Library view changes: covers glide to their new place, text hands over in place ============ */
+html[data-vt="library"] .vt-cover {
+  view-transition-name: var(--vtn);
+}
+html[data-vt="library"]::view-transition-group(*) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+html[data-vt="library"]::view-transition-image-pair(*) {
+  isolation: auto;
+}
+html[data-vt="library"]::view-transition-old(*),
+html[data-vt="library"]::view-transition-new(*) {
+  animation-duration: 220ms;
+  mix-blend-mode: normal;
+}
+/* A cover that only leaves or only arrives (scrolled out of a list, say) fades where it is. */
+html[data-vt="library"]::view-transition-old(*):only-child {
+  animation: vt-out 120ms ease both;
+}
+html[data-vt="library"]::view-transition-new(*):only-child {
+  animation: vt-fade-in 200ms ease-out 80ms both;
+}
+/* The rest of the page holds still; only what's under the toolbar hands over. */
+html[data-vt="library"] .lib-body {
+  view-transition-name: lib-body;
+}
+html[data-vt="library"]::view-transition-old(root) {
+  display: none;
+}
+html[data-vt="library"]::view-transition-new(root) {
+  animation: none;
+}
+html[data-vt="library"]::view-transition-group(lib-body) {
+  animation-duration: 0s;
+}
+html[data-vt="library"]::view-transition-old(lib-body),
+html[data-vt="library"]::view-transition-new(lib-body) {
+  inline-size: auto;
+  block-size: auto;
+}
+html[data-vt="library"]::view-transition-old(lib-body) {
+  animation: vt-out 90ms ease both;
+}
+html[data-vt="library"]::view-transition-new(lib-body) {
+  animation: vt-fade-in 200ms ease-out 70ms both;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Cinematic banners glide in over four seconds and end exactly at rest; only pictures ready on open (CachedImage). */
+[data-cinematic="on"] img[data-sweep] {
+  /* Not held at its end: a held end beat the picture's own placing and pinned the GTA banner's picture at full size. */
+  animation: banner-drift 4s cubic-bezier(0.33, 0, 0.15, 1) backwards;
+  will-change: transform;
+}
+/* Full strength from the first frame (Cinematic pages change without a crossfade); only the glide is animated. */
+@keyframes banner-drift {
+  from {
+    transform: translate3d(-4%, 0, 0) scale(1.08);
+  }
+  to {
+    transform: none;
+  }
+}
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"][data-cinematic="on"] img[data-sweep] {
+  animation: none;
+}
+
+/* ============ Folds (Fold.tsx): height grows from nothing, contents fade in once there's room ============ */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 380ms var(--ease-in-out);
+}
+.fold[data-open] {
+  grid-template-rows: 1fr;
+}
+.fold__in {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.fold[data-open] > .fold__in {
+  opacity: 1;
+  transition: opacity 260ms ease 140ms;
+}
+
+/* The fading copy of something that left a list (utils/listMoves) stays still. */
+.list-ghost,
+.list-ghost * {
+  animation: none !important;
+  transition: none !important;
+}

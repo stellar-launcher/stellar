@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Stellar",
+  "mainBinaryName": "stellargames",
+  "version": "1.0.0",
+  "identifier": "app.stellar.launcher",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Stellar",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "decorations": false,
+        "visible": false,
+        "center": true,
+        "backgroundColor": "#101010"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; media-src 'self' blob: https://video.akamai.steamstatic.com https://video.fastly.steamstatic.com https://cdn.trailers.xboxservices.com https://cdn-dynmedia-1.microsoft.com; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost https://video.akamai.steamstatic.com https://video.fastly.steamstatic.com https://cdn.trailers.xboxservices.com https://cdn-dynmedia-1.microsoft.com",
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$APPCACHE/artwork/**"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Stellar",
+    "copyright": "Copyright © 2026 eshrey and enzo. GPL-3.0",
+    "category": "Game",
+    "shortDescription": "One launcher for every PC game you own",
+    "longDescription": "Stellar discovers games installed through Steam, Epic Games, Xbox, GOG, EA, Ubisoft Connect, Battle.net and Riot, and lets you organise, launch and track them in one place.",
+    "createUpdaterArtifacts": true,
+    "resources": { "../LICENSE": "LICENSE.txt", "../THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt" },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false,
+        "languages": ["English"],
+        "customLanguageFiles": { "English": "./windows/English.nsh" },
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ1RDhCRjhCQUJEMzQxNDQKUldSRVFkT3JpNy9ZUlI1cGtXcXJDTFozYWlFMzFKVGRiL01ycWdCenphREJqMHVwK05TdkhHR2EK",
+      "endpoints": ["https://github.com/stellar-launcher/stellar/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -1,0 +1,519 @@
+/* ============ Look picker: both looks at window size, scaled down, with your own games ============ */
+
+.looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5);
+  width: 100%;
+}
+.look {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.look__frame {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  transition: box-shadow 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .look:hover .look__frame {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+  }
+}
+/* The chosen look: a clear ring, set off from the picture by a sliver of the background. */
+.look[aria-checked="true"] .look__frame {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--text);
+}
+.look:focus-visible {
+  outline: none;
+}
+.look:focus-visible .look__frame {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px var(--accent);
+}
+.look__name {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.look__desc {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+/* ---- The preview ---- */
+.lookpv {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg);
+  isolation: isolate;
+  pointer-events: none;
+  user-select: none;
+}
+.lookpv__screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  transform: scale(var(--k));
+  transform-origin: 0 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+}
+.lookpv__screen svg {
+  flex: none;
+}
+.lookpv__art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lookpv__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Another game: its picture fades in over the last one. */
+.lookpv__art img + img {
+  animation: lookpv-in 900ms ease both;
+}
+@keyframes lookpv-in {
+  from {
+    opacity: 0;
+  }
+}
+.lookpv__mark {
+  width: 22px;
+  height: 22px;
+}
+.lookpv__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 380px;
+  height: 34px;
+  margin: 0 auto;
+  padding: 0 8px 0 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.lookpv__search kbd {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  font: inherit;
+  font-size: 11px;
+}
+.lookpv__win {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding: 0 20px 0 18px;
+}
+.lookpv__when {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.lookpv__playbtn {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  height: 44px;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Classic: title bar, sidebar, and Home with its big card and rows of covers */
+.lookpv__classic {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: 50px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+}
+.lookpv__bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+.lookpv__side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 16px;
+}
+.lookpv__nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.lookpv__nav[data-on] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.lookpv__fill {
+  flex: 1;
+}
+.lookpv__page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 22px 40px 0 28px;
+  overflow: hidden;
+}
+.lookpv__h {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.lookpv__jump {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 12px;
+  height: 330px;
+  flex: none;
+}
+.lookpv__jump-art {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-1);
+}
+.lookpv__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 24px;
+  border-radius: 14px;
+  background: var(--surface-1);
+}
+.lookpv__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.lookpv__thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+.lookpv__thumb,
+.lookpv__cover {
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.lookpv__row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  flex: none;
+}
+.lookpv__cover {
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+
+/* Cinematic: the art fills the window, with an icon rail and the title bar floating over it */
+.lookpv__cine {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #050505;
+  color: #fff;
+}
+.lookpv__cine-art {
+  position: absolute;
+  inset: 0;
+  background: #0b0b0b;
+}
+.lookpv__cine-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 0% 100%, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 75%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.15) 45%, transparent 70%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.35) 0%, transparent 20%, transparent 50%, rgba(0, 0, 0, 0.55) 82%, #050505 100%);
+}
+.lookpv__cine-bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 66px;
+  padding: 6px 0 10px 18px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent);
+  color: rgba(255, 255, 255, 0.85);
+}
+.lookpv__cine-bar .lookpv__search {
+  background: rgba(20, 20, 20, 0.55);
+  color: rgba(255, 255, 255, 0.6);
+}
+.lookpv__cine-bar .lookpv__search kbd {
+  background: rgba(255, 255, 255, 0.1);
+}
+.lookpv__rail {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 52px;
+  padding: 8px 6px;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(14, 14, 14, 0.5);
+}
+.lookpv__dot {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.7);
+}
+.lookpv__dot[data-on] {
+  background: #fff;
+  color: #111;
+}
+/* Home in the cinematic look: the game low on the left, the shelf of recent games under it. */
+.lookpv__cine-body {
+  position: absolute;
+  left: 156px;
+  right: 0;
+  bottom: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.lookpv__cine-game {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.lookpv__cine-game .lookpv__when {
+  color: rgba(255, 255, 255, 0.85);
+}
+.lookpv__logo img {
+  display: block;
+  max-width: 340px;
+  max-height: 120px;
+  object-fit: contain;
+  object-position: left center;
+}
+.lookpv__logo-text {
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.lookpv__actions {
+  display: flex;
+  gap: 12px;
+}
+.lookpv__cine .lookpv__playbtn {
+  background: #fff;
+  color: #111;
+  font-weight: 700;
+}
+.lookpv__pill {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 16px;
+  font-weight: 700;
+}
+.lookpv__shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 132px;
+}
+.lookpv__tile {
+  position: relative;
+  flex: 0 0 88px;
+  height: 132px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #1a1a1a;
+  opacity: 0.6;
+  transition:
+    flex-basis 800ms cubic-bezier(0.65, 0, 0.35, 1),
+    translate 800ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 400ms ease,
+    box-shadow 400ms ease;
+}
+.lookpv__tile[data-on] {
+  flex-basis: 112px;
+  translate: 0 -10px;
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 18px 36px -14px rgba(0, 0, 0, 0.8);
+}
+.lookpv__tile > .lookpv__art {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- Coming together: each preview builds itself on appearing, words fade, pictures and panels may move ---- */
+.lookpv__bar,
+.lookpv__cine-bar {
+  animation: lpv-fade 600ms ease 120ms both;
+}
+.lookpv__nav {
+  animation: lpv-fade 500ms ease calc(200ms + var(--i, 0) * 60ms) both;
+}
+.lookpv__h {
+  animation: lpv-fade 500ms ease 320ms both;
+}
+.lookpv__jump-art {
+  animation: lpv-rise 1000ms var(--lpv-ease) 260ms both;
+}
+.lookpv__panel {
+  animation: lpv-rise 1000ms var(--lpv-ease) 380ms both;
+}
+.lookpv__game,
+.lookpv__cine-game {
+  animation: lpv-fade 700ms ease both;
+}
+.lookpv__thumb {
+  animation: lpv-rise 800ms var(--lpv-ease) calc(560ms + var(--i, 0) * 70ms) both;
+}
+.lookpv__cover {
+  animation:
+    lpv-rise 900ms var(--lpv-ease) calc(640ms + var(--i, 0) * 70ms) both,
+    lpv-hover 9.6s ease-in-out calc(2.6s + var(--i, 0) * 1.6s) infinite;
+}
+.lookpv__cine-art .lookpv__art img {
+  animation: lpv-drift 4s cubic-bezier(0.33, 0, 0.15, 1) both;
+}
+.lookpv__rail {
+  animation: lpv-slide 1000ms var(--lpv-ease) 360ms both;
+}
+.lookpv__cine-body {
+  animation: lpv-fade 800ms ease 520ms both;
+}
+.lookpv__tile {
+  animation: lpv-rise 900ms var(--lpv-ease) calc(720ms + var(--i, 0) * 80ms) both;
+}
+.lookpv {
+  --lpv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes lpv-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lpv-rise {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+@keyframes lpv-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-90px);
+  }
+}
+@keyframes lpv-drift {
+  from {
+    opacity: 0;
+    transform: translate3d(-4%, 0, 0) scale(1.08);
+  }
+  22% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lpv-hover {
+  0%,
+  17%,
+  100% {
+    transform: none;
+    box-shadow: none;
+  }
+  6%,
+  11% {
+    transform: translateY(-10px) scale(1.04);
+    box-shadow: 0 24px 34px -18px rgba(0, 0, 0, 0.85);
+  }
+}
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"] .lookpv *,
+[data-motion="reduced"] .lookpv *::before,
+[data-motion="reduced"] .lookpv *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root[data-motion="reduced"] .lookpv * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* In Settings: under its label, with room around it. */
+.looks--settings {
+  padding: var(--s-2) 0 var(--s-3);
+}

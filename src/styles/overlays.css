@@ -1,0 +1,82 @@
+/* Stellar's tooltip and the right-click menu parts (submenus, ticks): Tooltip.tsx, Menu.tsx, ContextMenu.tsx. */
+
+/* ============ Tooltip: one for the whole app, it fades in where it stands ============ */
+.tip {
+  position: fixed;
+  z-index: 2100;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+  animation: tip-fade 125ms ease-out;
+}
+/* Moving on from one tip to the next, or reduced motion: there at once. */
+.tip--instant {
+  animation: none;
+}
+@keyframes tip-fade {
+  from {
+    opacity: 0;
+  }
+}
+[data-cinematic="on"] .tip {
+  background: rgba(16, 16, 16, 0.86);
+  border-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* ============ Menus ============ */
+/* The panel takes focus when opened with the mouse, so the keys work; it shows no ring for that. */
+.menu:focus {
+  outline: none;
+}
+/* Opened from the keyboard: no fade, it's simply there. */
+.menu.menu--instant {
+  animation: none;
+}
+.menu.menu--instant.is-closing {
+  animation: none;
+  opacity: 0;
+}
+.menu {
+  max-width: min(320px, calc(100vw - 16px));
+  user-select: none;
+}
+.menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu__item > svg {
+  flex: none;
+}
+/* A row that opens a submenu: a small caret at its end, and it stays lit while its submenu is open. */
+.menu__caret {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.menu__item.is-open {
+  background: var(--surface-hover);
+}
+/* Ticks in a list of choices sit where the icons do, so the names line up. */
+.menu__check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}

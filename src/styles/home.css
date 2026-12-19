@@ -1,0 +1,683 @@
+/* Home: the welcome card and its shelves. */
+
+/* Jump back in: the picture left, a calm panel right with the game, Play and the next recent games. */
+.jump {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
+  gap: var(--s-3);
+  height: clamp(280px, 30vw, 380px);
+}
+.jump__art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  animation: jump-in 360ms var(--ease-out) both;
+}
+.jump__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 600ms var(--ease-out);
+}
+/* A newly picked game's picture fades in over the one before, which waits underneath. */
+.jump__art img + img,
+.jump__tint img + img {
+  animation: jump-fade 420ms ease both;
+}
+/* Pictures may move: a slow drift closer on hover. */
+@media (hover: hover) and (pointer: fine) {
+  .jump__art:hover img {
+    scale: 1.03;
+  }
+}
+.jump__art:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.jump__panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+  padding: var(--s-6);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.jump__tint {
+  position: absolute;
+  z-index: -1;
+  inset: -30%;
+  opacity: 0.26;
+  filter: blur(48px) saturate(1.4);
+  pointer-events: none;
+}
+.jump__tint img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-theme="light"] .jump__tint {
+  opacity: 0.18;
+}
+/* When, name and facts: each line trimmed to its letters so the visible gaps are the real gaps */
+.jump__game {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  animation: jump-fade 240ms ease-out both;
+}
+.jump__when {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  text-box: trim-both cap alphabetic;
+}
+.jump__title,
+.jump__facts,
+.jump__logo .hero__title {
+  text-box: trim-both cap alphabetic;
+}
+/* The name clips to two lines, so room for the tails of g, p and y is given back underneath */
+.jump__title,
+.jump__logo .hero__title {
+  padding-bottom: 0.24em;
+  margin-bottom: -0.24em;
+}
+.jump__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--text);
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Names are never underlined: pointing at one dims it a touch */
+.jump__title {
+  transition: opacity 160ms ease;
+}
+.jump__title:hover {
+  opacity: 0.78;
+}
+/* The game's logo links to its page; without one the name stands in at the logo's size, up to two lines */
+.jump__logo {
+  display: inline-block;
+  max-width: min(520px, 100%);
+  color: inherit;
+  text-decoration: none;
+}
+.jump__logo .hero__title {
+  /* Room for the tails of g, p and y below its trimmed baseline, given back (see .jump__title) */
+  margin: 0 0 -0.24em;
+  max-width: 16ch;
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  line-height: 1.05;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 2px 24px rgb(0 0 0 / 0.45);
+}
+.jump__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.jump__play {
+  align-self: flex-start;
+  min-width: 148px;
+  justify-content: center;
+}
+.jump__next {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin-top: auto;
+}
+.jump__thumb {
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-3);
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 160ms ease;
+}
+.jump__thumb:hover,
+.jump__thumb:focus-visible {
+  opacity: 1;
+}
+.jump__thumb:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.jump__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes jump-in {
+  from {
+    opacity: 0;
+    scale: 1.02;
+  }
+}
+@keyframes jump-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* A narrow window: the panel goes under the picture. */
+@media (max-width: 1100px) {
+  .jump {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .jump__art {
+    aspect-ratio: 16 / 7;
+  }
+  .jump__next {
+    grid-template-columns: repeat(6, minmax(0, 72px));
+  }
+}
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"] .jump__art,
+[data-motion="reduced"] .jump__game {
+  animation: none;
+}
+[data-motion="reduced"] .jump__art img {
+  transition: none;
+}
+
+/* Widgets side by side stand at the same height: each fills its grid cell. */
+.home-widget {
+  display: flex;
+  flex-direction: column;
+}
+.home-widget > .card,
+.home-widget > .hlist {
+  flex: 1;
+}
+
+/* Most played and Recent activity: the same rows, so the two lists line up beside each other. */
+.hlist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: var(--s-2);
+  list-style: none;
+}
+.hlist--empty {
+  justify-content: center;
+  padding: var(--s-6);
+}
+.hrow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  height: 60px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--radius-md, 10px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.hrow:hover {
+  background: var(--surface-2);
+}
+.hrow:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.hrow__thumb {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.hrow__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hrow__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.hrow__title {
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hrow__meta {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hrow__bar {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.hrow__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-2);
+}
+.hrow__end {
+  min-width: 64px;
+  text-align: right;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Skeletons: one light sweeps all shapes together (fixed to the window) and they fade in after a beat. */
+.skel {
+  display: block;
+  border-radius: 6px;
+  background-color: var(--surface-2);
+  background-image: linear-gradient(100deg, transparent 35%, var(--skel-light) 50%, transparent 65%);
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation:
+    skel-appear 300ms ease 140ms both,
+    skel-sheen 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+:root,
+[data-theme="dark"] {
+  --skel-light: rgb(255 255 255 / 0.05);
+}
+[data-theme="light"] {
+  --skel-light: rgb(255 255 255 / 0.7);
+}
+.skel--line {
+  height: 12px;
+}
+.skel--thin {
+  height: 9px;
+  opacity: 0.7;
+}
+.hrow--skel {
+  cursor: default;
+}
+.hrow--skel:hover {
+  background: transparent;
+}
+.cover-skel-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cover-min, 150px), 1fr));
+  grid-auto-rows: 0;
+  grid-template-rows: auto;
+  overflow: hidden;
+  gap: var(--s-5);
+}
+/* A whole grid of covers (Library) rather than one row. */
+.cover-skel-row--wrap {
+  grid-auto-rows: auto;
+}
+.cover-skel {
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-lg);
+}
+.cover-skel-row--wide .cover-skel {
+  aspect-ratio: 16 / 9;
+}
+.skel-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.skel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.skel-rows--card {
+  padding: var(--s-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.skel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 10px var(--s-3);
+}
+.skel-thumb {
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.skel-thumb--square {
+  width: 40px;
+  height: 40px;
+}
+.skel-thumb--cover {
+  width: 40px;
+  height: 56px;
+}
+.skel-thumb--wide {
+  width: 96px;
+  height: 54px;
+}
+.skel-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--skel-min, 300px), 1fr));
+  gap: var(--s-3);
+}
+.skel-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.skel-bar {
+  flex-basis: 100%;
+  height: 6px;
+  border-radius: 999px;
+}
+.skel-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--s-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.skel-detail__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  margin-top: var(--s-6);
+}
+.skel-hero {
+  background: var(--surface-1);
+}
+.skel-hero__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.skel-logo {
+  width: min(300px, 60%);
+  height: 72px;
+  border-radius: 10px;
+}
+.skel-hero__line {
+  width: 180px;
+}
+.skel-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.skel-actions--below {
+  margin-top: var(--s-5);
+}
+html:not([data-cinematic="on"]) .skel-actions--over,
+[data-cinematic="on"] .skel-actions--below {
+  display: none;
+}
+.skel-btn {
+  width: 148px;
+  height: 44px;
+  border-radius: 999px;
+}
+.skel-round {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.skel-stage {
+  background: var(--surface-1);
+}
+.skel-stage .featured__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: min(420px, 45%);
+}
+.skel-heading {
+  width: 220px;
+  height: 18px;
+  margin: 0 0 var(--s-5);
+}
+.skel-chart {
+  height: 360px;
+}
+.skel-chart__head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skel-figure {
+  width: 160px;
+  height: 40px;
+  border-radius: 8px;
+}
+.skel-chart__bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 6%;
+  padding: 0 4%;
+}
+.skel-chart__bar {
+  flex: 1;
+  border-radius: 6px 6px 2px 2px;
+}
+@keyframes skel-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skel-sheen {
+  from {
+    background-position: 100vw 0;
+  }
+  to {
+    background-position: -100vw 0;
+  }
+}
+/* What replaces a skeleton fades up in its place, so the swap reads as one thing arriving. */
+.skel-settle {
+  animation: skel-settle 320ms ease both;
+}
+@keyframes skel-settle {
+  from {
+    opacity: 0;
+  }
+}
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"] .skel {
+  animation: skel-appear 300ms ease 140ms both;
+}
+@media (max-width: 1000px) {
+  .skel-detail__cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- cinematic Home: the shelf */
+/* Like a console home: the game fills the window, name and Play low left, recent games under; the picked one rises. */
+.spot {
+  position: relative;
+  height: 100vh;
+  min-height: 560px;
+  overflow: hidden;
+  display: flex;
+  background: var(--bg);
+}
+.spot__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The picture fades fully out at the bottom on a long curve, so scrolled down it melts into the page. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, rgb(0 0 0 / 0.82) 64%, rgb(0 0 0 / 0.5) 77%, rgb(0 0 0 / 0.2) 89%, rgb(0 0 0 / 0.05) 96%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 50%, rgb(0 0 0 / 0.82) 64%, rgb(0 0 0 / 0.5) 77%, rgb(0 0 0 / 0.2) 89%, rgb(0 0 0 / 0.05) 96%, transparent 100%);
+}
+.spot__shade {
+  position: absolute;
+  inset: 0;
+  /* Bright pictures still need dark ground under the words, so the bottom left is shaded most. */
+  /* The fade is the top layer in the page colour; a pure black corner shade left a darker block with an edge. */
+  background:
+    linear-gradient(to bottom, rgb(5 5 5 / 0.45) 0%, rgb(5 5 5 / 0) 22%, rgb(5 5 5 / 0) 46%, rgb(5 5 5 / 0.6) 80%, var(--bg) 100%),
+    radial-gradient(110% 85% at 0% 100%, rgb(5 5 5 / 0.82) 0%, rgb(5 5 5 / 0.5) 40%, transparent 75%),
+    linear-gradient(90deg, rgb(5 5 5 / 0.66) 0%, rgb(5 5 5 / 0.3) 38%, transparent 66%);
+}
+.spot .jump__when {
+  color: rgb(255 255 255 / 0.85);
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.5);
+}
+.spot__body {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  width: 100%;
+  padding: 0 var(--s-10) 48px var(--cine-left);
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+/* A column with set gaps: a logo link on a line of text added font-dependent space and crowded Play. */
+.spot__game {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  animation: spot-in 420ms ease both;
+}
+.spot__game > .spot__actions {
+  margin-top: 12px;
+}
+@keyframes spot-in {
+  from {
+    opacity: 0;
+  }
+}
+.spot__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.spot__fact {
+  margin-left: 10px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.75);
+}
+.spot__shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 132px;
+  /* A row longer than the window fades out at the edge instead of being cut. */
+  margin-right: calc(var(--s-10) * -1);
+  /* Room above for the picked cover (10px rise, 2px ring) and around it for the first cover's ring. */
+  padding: 16px 0 6px 4px;
+  margin-left: -4px;
+  margin-top: -12px;
+  box-sizing: content-box;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 96px), transparent);
+}
+.spot__item {
+  position: relative;
+  flex: 0 0 88px;
+  height: 132px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: pointer;
+  opacity: 0.6;
+  transition:
+    flex-basis 520ms cubic-bezier(0.65, 0, 0.35, 1),
+    translate 520ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 220ms ease,
+    box-shadow 220ms ease;
+}
+.spot__item:hover {
+  opacity: 0.92;
+}
+.spot__item:active {
+  scale: 0.97;
+}
+.spot__item[aria-pressed="true"] {
+  flex-basis: 112px;
+  translate: 0 -10px;
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 18px 36px -14px rgb(0 0 0 / 0.8);
+}
+.spot__item:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.spot__item img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Reduce motion (Stellar's setting, which follows Windows unless set otherwise) */
+[data-motion="reduced"] .spot__item {
+  transition: opacity 220ms ease;
+}
+[data-motion="reduced"] .spot__item[aria-pressed="true"] {
+  translate: none;
+}
