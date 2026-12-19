@@ -279,7 +279,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                     key={`pw-${x.id}-${x.enabled}`}
                     off={!x.enabled}
                     icon={(cm?.icon ?? cm?.banner ?? cm?.gallery?.[0] ?? x.icon) ? <span className="litem__art"><CachedImage url={(cm?.icon ?? cm?.banner ?? cm?.gallery?.[0] ?? x.icon)!} alt="" thumb={160} /></span> : <Letter text={pwName(x.id)} />}
-                    title={<button className="litem__link linklike" onClick={() => setOpenMod(x.id)}>{pwName(x.id)}</button>}
+                    title={<button className="litem__link linklike" onClick={() => setOpenMod(x.id.replace(/\.here$/, ""))}>{pwName(x.id)}</button>}
                     note={newer ? `${newer} is out` : x.kind === "app" ? "Has its own launcher" : x.kind === "files" ? "Goes in by hand" : cm?.authors.length ? `by ${cm.authors.slice(0, 2).join(" and ")}` : "From the market"}
                     tone={newer ? "ok" : undefined}
                     meta={<span className="mono">{x.version}{x.entries.length > 1 ? `, ${x.entries.length} items` : ""}</span>}

@@ -34,7 +34,7 @@ Stellar talks directly to the services below. Like any website you visit, they s
 - **Artwork and game details:** titles and store identifiers go to the Steam store, the Microsoft Store and the Epic Games Store to find pictures, descriptions, trailers and age ratings.
 - **Store and wishlist:** searches and game identifiers go to the Steam store and CheapShark. Suggestions are worked out on your PC and only genre names are sent.
 - **Fortnite and Roblox pages:** the islands and experiences you open are looked up at Epic Games, fn-api.cc and Roblox.
-- **GTA VI hub:** builds, mods, saves and their news come from GitHub, git.gtahub.st, Portwatch and the projects' own pages, only when you use the hub.
+- **GTA VI hub:** builds, mods, saves and their news come from GitHub, git.gtahub.st, Portwatch and the projects' own pages, only when you use the hub. Its Multiplayer tab gets server lists from FasterMP and SixM, and joining a server connects you to whoever runs it.
 - **Updates:** Stellar asks GitHub whether there's a newer version.
 - **Discord:** if Discord is open, it's told which game you play so your friends can see it. The picture for it is prepared by wsrv.nl.
 

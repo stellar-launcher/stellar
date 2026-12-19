@@ -682,6 +682,44 @@ export interface PwInstall {
   build: string | null;
 }
 
+/** The multiplayer mods the hub can join servers with, by their id in the market. */
+export type MpPlatformId = "fastermp" | "sixm-sixm-win" | "revivedmp";
+export interface MpPlatform {
+  id: MpPlatformId;
+  /** Ready to join from Stellar. */
+  installed: boolean;
+  /** Its own launcher is on this PC. */
+  launcher: boolean;
+  /** That launcher has a build to play with. */
+  setUp: boolean;
+  /** The player's name on servers joined without an account. */
+  name: string;
+  build: string | null;
+  /** That build can't load mods. */
+  noMods: boolean;
+  buildDir: string | null;
+  gameDir: string | null;
+}
+export interface MpServer {
+  id: string;
+  name: string;
+  description: string;
+  players: number | null;
+  max: number | null;
+  region: string | null;
+  mode: string | null;
+  tags: string[];
+  official: boolean;
+  /** Joins from Stellar; otherwise it's picked in its launcher. */
+  direct: boolean;
+}
+
+/** A server that turned the player away. */
+export interface OnlineNews {
+  title: string;
+  body: string;
+}
+
 export interface PwInstalled {
   id: string;
   /** Its name and icon as installed, or as the catalogue has them now. */

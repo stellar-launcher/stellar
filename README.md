@@ -54,6 +54,7 @@ Stellar has its own hub for GTA VI. It finds a community build that runs on your
 - **Builds for every card** with the best one for your PC picked out, and updates in one click
 - **Saves that stay safe** with older versions kept, so you can always go back
 - **Mods** to browse, add and turn on and off
+- **Multiplayer** with FasterMP, SixM and ReVIvedMP. FasterMP and ReVIvedMP join right from Stellar, SixM signs you in through its own launcher
 - **Live numbers** for frame rate and graphics while you play
 
 You need your own copy of the game. Builds are made by their own authors and Stellar downloads them from their official pages

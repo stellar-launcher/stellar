@@ -38,6 +38,8 @@ import type {
   GtaRelease,
   GtaSettings,
   GtaGameCheck,
+  MpPlatform,
+  MpServer,
   GtaSavesView,
   GtaSaveHealth, GtaSaveVersion,
   GtaModFolder,
@@ -134,6 +136,15 @@ export const api = {
   gtaRollback: (id: string) => call<string>("gta_rollback", { id }),
   gtaForgetPrevious: (id: string) => call<void>("gta_forget_previous", { id }),
   gtaLaunch: (id: string) => call<void>("gta_launch", { id }),
+  gtaMp: () => call<MpPlatform[]>("gta_mp"),
+  gtaMpServers: (platform: string, force: boolean) => call<MpServer[]>("gta_mp_servers", { platform, force }),
+  gtaMpInstall: (platform: string) => call<void>("gta_mp_install", { platform }),
+  /** "playing" when the game starts, "launcher" when its launcher takes it from here. */
+  gtaMpJoin: (platform: string, server: string, account: boolean) => call<"playing" | "launcher">("gta_mp_join", { platform, server, account }),
+  gtaMpName: (name: string) => call<void>("gta_mp_name", { name }),
+  gtaMpOpen: (platform: string) => call<void>("gta_mp_open", { platform }),
+  gtaMpAdd: (link: string) => call<string>("gta_mp_add", { link }),
+  gtaMpForget: (server: string) => call<void>("gta_mp_forget", { server }),
   /** A build's program running in the background that Stellar isn't playing, if there is one. */
   gtaLeftover: (id: string) => call<string | null>("gta_leftover", { id }),
   /** Closes it. False when its window is still open and only `force` would end it. */
@@ -305,6 +316,7 @@ export const events = {
   gtaProgress: "gta://progress",
   gtaChanged: "gta://changed",
   gtaLaunch: "gta://launch",
+  gtaOnline: "gta://online",
 };
 
 export type { LaunchEvent };

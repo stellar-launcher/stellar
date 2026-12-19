@@ -53,6 +53,7 @@ import { MediaViewer } from "@/components/media/MediaViewer";
 import { BuildSettings, FitHint, RecommendLine, RecommendRow } from "@/components/gta/BuildSettings";
 import { fitLabels, hubValues, recommend, thisPc, upscaleName } from "@/components/gta/recommend";
 import { FoldersTab, LauncherIcon, ModsTab } from "@/components/gta/Library";
+import { MultiplayerTab } from "@/components/gta/Multiplayer";
 import { ModPage } from "@/components/gta/ModMarket";
 import { SavesTab } from "@/components/gta/Saves";
 import { PcSetupDialog, useMissing, usePcChecks, usePcSetup } from "@/components/gta/PcSetup";
@@ -68,6 +69,7 @@ const TABS = [
   { id: "builds", label: "Builds" },
   { id: "saves", label: "Saves" },
   { id: "mods", label: "Mods" },
+  { id: "multiplayer", label: "Multiplayer" },
   { id: "settings", label: "Settings" },
 ];
 
@@ -1165,6 +1167,8 @@ export function GtaHubPage() {
             <SavesTab hub={hub} />
           ) : tab === "mods" ? (
             <ModsTab hub={hub} />
+          ) : tab === "multiplayer" ? (
+            <MultiplayerTab hub={hub} />
           ) : (
             <HubSettings hub={hub} />
           )}

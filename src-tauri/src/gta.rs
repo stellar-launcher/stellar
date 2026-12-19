@@ -388,6 +388,7 @@ pub mod mod_archive;
 pub mod portwatch;
 pub mod rollback;
 pub mod launchers;
+pub mod multiplayer;
 mod savefix;
 mod swap;
 pub mod saves;
@@ -524,6 +525,12 @@ pub struct HubState {
     /// The save Play uses (saves.rs), and which save each build's save folder holds, by folder.
     pub current_save: Option<String>,
     pub live_saves: BTreeMap<String, saves::LiveSave>,
+    /// ReVIvedMP servers the player added (multiplayer.rs).
+    pub mp_servers: Vec<multiplayer::SavedServer>,
+    /// The name the player goes by on ReVIvedMP servers joined from Stellar.
+    pub mp_name: String,
+    /// FasterMP is only in the game when a server is joined: Stellar added it for multiplayer.
+    pub online_only: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -3301,6 +3308,11 @@ fn build_cmd(c: &Cmd, ctx: &Ctx, cwd: &Path, extra_args: &str, extra_env: &BTree
 
 #[tauri::command]
 pub async fn gta_launch(app: AppHandle, id: String) -> AppResult<()> {
+    launch(app, id, None).await
+}
+
+/// Starts a build, on a multiplayer server when one was picked (multiplayer.rs).
+async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>) -> AppResult<()> {
     let p = project(&app, &id).await?;
     let st = load_state(&app);
     let i = st.installed.get(&id).cloned().ok_or_else(|| AppError::msg("Install the project first"))?;
@@ -3373,6 +3385,7 @@ pub async fn gta_launch(app: AppHandle, id: String) -> AppResult<()> {
     // The hub's game settings, in the files this build reads, and the data folder it's told to use.
     let data = save_roots(&st, &p).into_iter().next();
     gamecfg::apply(&id, Path::new(&i.dir), data.as_deref(), &st.settings);
+    cmd.envs(multiplayer::before_start(&app, &id, server.as_ref()).await?);
     let mut child = cmd.spawn().map_err(|e| AppError::msg(format!("Couldn't start {}: {e}", p.name)))?;
     if let Some(input) = child.stdin.take() {
         INPUTS.lock().unwrap().insert(id.clone(), input);

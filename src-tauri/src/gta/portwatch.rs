@@ -468,7 +468,11 @@ pub async fn gta_portwatch_install(app: AppHandle, id: String, dir: String, vise
         Err(e) => return Err(e),
     };
     let Some(r) = newest(&all) else { return Ok(none(String::new())) };
-    let names: Vec<&str> = r.assets.iter().map(|a| a.name.as_str()).collect();
+    let mut names: Vec<&str> = r.assets.iter().map(|a| a.name.as_str()).collect();
+    // FasterMP comes as a launcher of its own and as just the mod, which is all Stellar needs.
+    if m.id == super::multiplayer::FASTER && names.iter().any(|n| n.starts_with("sixm-mod-")) {
+        names.retain(|n| n.starts_with("sixm-mod-"));
+    }
     let ranked = mod_archive::rank(&names, &m.name, &builds);
     if ranked.is_empty() {
         return match builds.first() {
@@ -529,9 +533,14 @@ pub async fn gta_portwatch_install(app: AppHandle, id: String, dir: String, vise
                 super::progress(&app, &key, "extract", 0, 0, None);
                 let put = ready.and_then(|_| place(&load_state(&app), &m, &d, runner.as_deref(), g, steps, *needs, &r.tag));
                 let key = mod_key(&format!("pw:{}", m.id), &d);
+                let old_app = app_dir(&app, &m.id);
                 update_state(&app, |s| match put {
                     Ok(rec) => {
                         s.mod_versions.insert(key, rec);
+                        // Its own launcher from before isn't needed beside it.
+                        if s.mod_versions.remove(&format!("pw:{}|{APP}", m.id)).is_some() {
+                            let _ = std::fs::remove_dir_all(&old_app);
+                        }
                         Ok(PwInstall { version: r.tag.clone(), kind: "mod", build: builds.first().map(|b| b.1.clone()) })
                     }
                     Err(e) => {
@@ -1319,7 +1328,73 @@ pub async fn gta_portwatch_toggle(app: AppHandle, id: String, dir: String, enabl
     let d = known_mod_dir(&app, &dir).await?;
     let (st, key) = (load_state(&app), mod_key(&format!("pw:{id}"), &d));
     let v = st.mod_versions.get(&key).ok_or_else(|| AppError::msg("Stellar didn't install that mod here"))?;
-    Ok(switch(&st, &key, v, &d, enable)?)
+    switch(&st, &key, v, &d, enable)?;
+    // Switched by hand: from now on the player looks after it.
+    if id == super::multiplayer::FASTER && st.online_only {
+        update_state(&app, |s| s.online_only = false)?;
+    }
+    Ok(())
+}
+
+/// The newest version of a market mod and the version in this folder, when both are known.
+pub(super) async fn behind(app: &AppHandle, market: &str, id: &str, d: &Path) -> Option<bool> {
+    let have = load_state(app).mod_versions.get(&mod_key(&format!("pw:{id}"), d))?.version.clone();
+    let repo = fetch(app, false).await.ok()?.into_iter().find(|m| m.id == market)?.github?;
+    let all = releases(app, &Source { host: "github".into(), base: None, repo }, false).await.ok()?;
+    Some(newest(&all)?.tag != have)
+}
+
+/// Puts just the files `wanted` picks from a mod's download into a mods folder, kept under an id of their own.
+pub(super) async fn add_part(app: &AppHandle, market: &str, id: &str, d: &Path, wanted: fn(&str) -> bool) -> AppResult<()> {
+    let gone = || AppError::msg("It has no download for Stellar right now");
+    let m = fetch(app, false).await?.into_iter().find(|m| m.id == market).ok_or_else(gone)?;
+    let key = format!("mod:pw:{market}");
+    if !INSTALLING.lock().unwrap().insert(key.clone()) {
+        return Err(AppError::msg("It's already installing"));
+    }
+    let result = part_of(app, &m, &key, id, d, wanted).await.map_err(in_words);
+    INSTALLING.lock().unwrap().remove(&key);
+    match &result {
+        Ok(_) => super::progress(app, &key, "done", 0, 0, None),
+        Err(e) => super::progress(app, &key, "error", 0, 0, Some(e.0.clone())),
+    }
+    result
+}
+
+async fn part_of(app: &AppHandle, m: &PwMod, key: &str, id: &str, d: &Path, wanted: fn(&str) -> bool) -> AppResult<()> {
+    let gone = || AppError::msg("It has no download for Stellar right now");
+    let repo = m.github.clone().ok_or_else(gone)?;
+    let all = releases(app, &Source { host: "github".into(), base: None, repo }, true).await?;
+    let r = newest(&all).ok_or_else(gone)?;
+    let names: Vec<&str> = r.assets.iter().map(|a| a.name.as_str()).collect();
+    let name = mod_archive::rank(&names, &m.name, &folder_builds(app, d).await).into_iter().find(|n| is_zip(n)).ok_or_else(gone)?;
+    let g = fetch_asset(app, key, m, r, r.assets.iter().find(|a| a.name == name).ok_or_else(gone)?).await?;
+    super::progress(app, key, "extract", 0, 0, None);
+    let own = PwMod { id: id.into(), ..m.clone() };
+    let put = part_steps(&g, wanted).and_then(|steps| if steps.is_empty() { Err(gone()) } else { place(&load_state(app), &own, d, None, &g, &steps, false, &r.tag) });
+    let _ = std::fs::remove_file(&g.file);
+    let rec = put?;
+    update_state(app, |s| s.mod_versions.insert(mod_key(&format!("pw:{id}"), d), rec)).map(|_| ())
+}
+
+fn part_steps(g: &Got, wanted: fn(&str) -> bool) -> AppResult<Vec<mod_archive::Step>> {
+    let src = Contents::open(g)?;
+    Ok(src.at.keys().filter(|n| wanted(n)).map(|n| mod_archive::Step { from: n.clone(), to: n.rsplit('/').next().unwrap_or(n).to_string(), beside_game: false }).collect())
+}
+
+/// Whether a market mod is in this mods folder, on or off.
+pub(super) fn here(st: &super::HubState, id: &str, d: &Path) -> bool {
+    st.mod_versions.get(&mod_key(&format!("pw:{id}"), d)).is_some_and(|v| present(v, d))
+}
+
+/// Turns a market mod on or off for Stellar itself.
+pub(super) fn turn(app: &AppHandle, id: &str, d: &Path, enable: bool) -> AppResult<()> {
+    let (st, key) = (load_state(app), mod_key(&format!("pw:{id}"), d));
+    match st.mod_versions.get(&key) {
+        Some(v) => Ok(switch(&st, &key, v, d, enable)?),
+        None if enable => Err(AppError::msg("It isn't installed for this build yet")),
+        None => Ok(()),
+    }
 }
 
 /// Removes a Portwatch mod Stellar installed: every file it brought, or its program's folder.
@@ -1477,6 +1552,31 @@ mod place_tests {
         let v = st.mod_versions[&key].clone();
         take_away(st, &key, &v, &h.mods()).unwrap();
         st.mod_versions.remove(&key);
+    }
+
+    #[test]
+    fn only_the_wanted_part_of_a_download_goes_in() {
+        let h = Home::new("part");
+        let mut st = HubState::default();
+        let g = h.zip("ReVIved-0.1.173-Multiplayer-Windows", &[
+            ("ReVIved-0.1.173/ReVIved-Launcher.exe", b"app"),
+            ("ReVIved-0.1.173/WebView2Loader.dll", b"lib"),
+            ("ReVIved-0.1.173/mods/revived-0.1.173-lan.dll", b"mod"),
+        ]);
+        let zip = "ReVIved-0.1.173-L4.1.22-Multiplayer-Windows.zip";
+        assert_eq!(mod_archive::rank(&["SHA256SUMS.txt", "revived-server-linux-x86_64.tar.gz", zip], "ReVIvedMP", &builds()), [zip]);
+        let steps = part_steps(&g, super::super::multiplayer::is_client).unwrap();
+        let rec = place(&st, &named("revivedmp.here"), &h.mods(), None, &g, &steps, false, "v1").unwrap();
+        let key = mod_key("pw:revivedmp.here", &h.mods());
+        st.mod_versions.insert(key.clone(), rec.clone());
+        assert_eq!(h.files().into_keys().collect::<Vec<_>>(), ["mods/revived-0.1.173-lan.dll", "vodka.exe"]);
+        switch(&st, &key, &rec, &h.mods(), false).unwrap();
+        assert!(here(&st, "revivedmp.here", &h.mods()) && !h.mods().join("revived-0.1.173-lan.dll").exists());
+        // A newer version takes the old one's place and stays off until a server is joined.
+        let g = h.zip("ReVIved-0.1.180-Multiplayer-Windows", &[("ReVIved-0.1.180/mods/revived-0.1.180-lan.dll", b"new")]);
+        let rec = place(&st, &named("revivedmp.here"), &h.mods(), None, &g, &part_steps(&g, super::super::multiplayer::is_client).unwrap(), false, "v2").unwrap();
+        assert_eq!(h.files().into_keys().collect::<Vec<_>>(), ["mods-disabled/revived-0.1.180-lan.dll", "vodka.exe"]);
+        assert_eq!(rec.version, "v2");
     }
 
     #[test]

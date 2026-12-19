@@ -11,13 +11,15 @@ import { useUi } from "@/stores/ui";
 import { CachedImage } from "@/components/game/CachedImage";
 import { useGtaInfo } from "@/pages/StoreDiscover";
 import { useSettings } from "@/stores/settings";
-import type { GtaDiagnosis, GtaHub, GtaLatest, GtaProgress, GtaProjectView, GtaSettings, PwInstall, PwInstalled } from "@/types";
+import type { OnlineNews, GtaDiagnosis, GtaHub, GtaLatest, GtaProgress, GtaProjectView, GtaSettings, PwInstall, PwInstalled } from "@/types";
 
 export const gk = {
   hub: ["gta", "hub"] as const,
   updates: ["gta", "updates"] as const,
   saves: ["gta", "saves"] as const,
   mods: ["gta", "mods"] as const,
+  mp: ["gta", "mp"] as const,
+  mpServers: (id: string) => ["gta", "mp-servers", id] as const,
   modStatus: ["gta", "mod-status"] as const,
   community: ["gta", "community"] as const,
   communityInstalled: ["gta", "community-installed"] as const,
@@ -170,6 +172,7 @@ export function ensureGtaListeners(qc: QueryClient) {
       action: { label: "See fixes", run: () => useHelp.getState().open({ id: e.id, reason: e.reason, fixes: e.fixes?.length ? e.fixes : USUAL_FIXES, diagnosis: e.diagnosis }) },
     });
   });
+  on<OnlineNews>(events.gtaOnline, (n) => useUi.getState().toast({ ...n, tone: "warn", sticky: true }));
   on<string>(events.gtaChanged, () => {
     qc.invalidateQueries({ queryKey: gk.hub });
     // An install or update changes what counts as new.

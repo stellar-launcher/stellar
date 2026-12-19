@@ -188,8 +188,12 @@ function OpenButton({ m, mk, kind, className }: { m: PwMod; mk: Market; kind: Pw
   );
 }
 
+/** Multiplayer mods whose servers are under the hub's Multiplayer tab. */
+const JOINED_HERE = new Set(["fastermp", "sixm-sixm-win", "revivedmp"]);
+
 /** How to use an installed mod, in a line or two, where pressing its switch or Play isn't all there is to it. */
-export function howToUse(kind: PwInstalled["kind"], multiplayer: boolean, gameOpen: boolean): string[] {
+export function howToUse(id: string, kind: PwInstalled["kind"], multiplayer: boolean, gameOpen: boolean): string[] {
+  if (id === "fastermp" && kind === "mod") return ["Join a server under Multiplayer and it's only in the game for that. Switched on here, it's in the game every time you press Play"];
   if (kind === "app" && multiplayer)
     return [
       gameOpen ? "GTA VI is open without it, so close the game first" : "It has its own launcher that starts the game",
@@ -732,7 +736,7 @@ function SheetBody({ hub, id }: { hub: GtaHub; id: string }) {
   if (!m) return <p className="gnone">That mod isn't listed any more</p>;
 
   const got = mk.mine(m.id);
-  const how = got ? howToUse(got.kind, kindOf(m) === "multiplayer", hub.projects.some((p) => p.running)) : [];
+  const how = got ? howToUse(m.id, got.kind, kindOf(m) === "multiplayer", hub.projects.some((p) => p.running)) : [];
   const f = fit(m, mk.builds);
   const reports = m.works.filter((w) => w.n > 0).sort((a, b) => b.n - a.n);
   const tried = reports.reduce((a, w) => a + w.n, 0);
@@ -783,6 +787,7 @@ function SheetBody({ hub, id }: { hub: GtaHub; id: string }) {
             {how.map((line) => (
               <p key={line}>{line}</p>
             ))}
+            {JOINED_HERE.has(m.id) && <Link to="/gta6/multiplayer">Open Multiplayer</Link>}
           </div>
         </div>
       )}
