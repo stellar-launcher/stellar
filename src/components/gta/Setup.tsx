@@ -1,19 +1,20 @@
 // GTA VI hub: the setup card above Play, with build, save and mods one click away.
+import { ProjectAction } from "./Projects";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { CaretDown, Check, DownloadSimple, FolderOpen, Plus, PuzzlePiece, Sparkles, Trash, Update } from "@/components/icons";
-import { ModBusy, openMod } from "./ModMarket";
+import { ModBusy, openMod, removeNote } from "./ModMarket";
 import { api } from "@/services/api";
 import { useUi } from "@/stores/ui";
-import { Dialog } from "@/components/ui/Dialog";
+import { Dialog, ConfirmDialog } from "@/components/ui/Dialog";
 import { IconButton, Switch } from "@/components/ui/Controls";
 import { formatBytes, formatDate, formatHours } from "@/utils/format";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import type { GtaHub, GtaProjectView } from "@/types";
-import { GPU_NAMES, ProjectArt, gk, hasUpdate, shortGpu, useGtaActions, useGtaProgress, useLatest, useSaveSettings } from "./shared";
-import { SavePicker, saveMeta, useSaves } from "./Saves";
+import { GPU_NAMES, ProjectArt, gk, hasUpdate, shortGpu, useGtaActions, useGtaProgress, useLatest, useSaveSettings, versionNote, useWorking, flipMod, flipFile, during } from "./shared";
+import { SavePicker, saveHint, useSaves } from "./Saves";
 import { SkelRows } from "@/components/ui/Skeleton";
 
 type Panel = "build" | "save" | "mods" | null;
@@ -60,7 +61,7 @@ export function SetupFacts({ hub, current }: { hub: GtaHub; current?: GtaProject
         <PickFact
           label="Save"
           value={inUse ? inUse.name : "New game"}
-          hint={inUse ? saveMeta(hub, inUse) : "Play starts a new game"}
+          hint={inUse ? saveHint(hub, inUse) : "Play starts a new game"}
           disabled={!current || !current.saves.length}
           onClick={() => setPanel("save")}
         />
@@ -144,16 +145,13 @@ function BuildDialog({ hub, current, open, onClose }: { hub: GtaHub; current?: G
                   <span className="gopt__text">
                     <span className="gopt__title">{p.name}</span>
                     <span className={`gopt__meta ${!p.present ? "is-warn" : up ? "is-update" : p.running ? "is-ok" : ""}`}>
-                      {!p.present ? "Files missing" : p.running ? "Running now" : up ? `${p.installed!.version}, update ready` : latest[p.id]?.tag ? `${p.installed!.version}, up to date` : p.installed!.version}
+                      {!p.present ? "Files missing" : p.running ? "Running now" : versionNote(p, latest[p.id])}
                     </span>
                   </span>
                   <span className="gopt__check" aria-hidden="true"><Check size={16} /></span>
                 </button>
-                {(up || !p.present) && (
-                  <button className="btn btn--sm btn--primary" disabled={busy || p.running} onClick={() => a.install(p)}>
-                    {busy ? "Working" : !p.present ? "Reinstall" : "Update"}
-                  </button>
-                )}
+                {/* The hub's own button, so a switch or an update shows how far it is right here. */}
+                {(up || busy || !p.present) && <ProjectAction p={p} latest={latest[p.id]} hub={hub} size="sm" />}
               </div>
             );
           })}
@@ -171,6 +169,11 @@ function BuildDialog({ hub, current, open, onClose }: { hub: GtaHub; current?: G
           </div>
           {rel.isLoading ? (
             <SkelRows count={3} thumb="none" label="Loading versions" />
+          ) : rel.isError ? (
+            <p className="gpanel-note">
+              Couldn't look up the versions
+              <button className="btn btn--ghost btn--sm" onClick={() => void rel.refetch()}>Try again</button>
+            </p>
           ) : versions.length === 0 ? (
             <p className="gpanel-note">No versions published yet</p>
           ) : (
@@ -211,13 +214,13 @@ function ModsDialog({ hub, p, open, onClose }: { hub: GtaHub; p: GtaProjectView;
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const a = useGtaActions();
-  const [working, setWorking] = useState<string | null>(null);
+  const working = useWorking((s) => s.map);
+  const [going, setGoing] = useState<{ name: string; note: string; run: () => Promise<unknown> } | null>(null);
   const pw = useQuery({ queryKey: gk.communityInstalled, queryFn: api.gtaPortwatchInstalled, enabled: open });
   const community = useQuery({ queryKey: gk.community, queryFn: () => api.gtaPortwatchMods(false), enabled: open, staleTime: 30 * 60_000 });
   const reload = () => {
-    qc.invalidateQueries({ queryKey: gk.mods });
-    qc.invalidateQueries({ queryKey: gk.communityInstalled });
     qc.invalidateQueries({ queryKey: gk.modStatus });
+    return Promise.all([qc.invalidateQueries({ queryKey: gk.mods }), qc.invalidateQueries({ queryKey: gk.communityInstalled })]);
   };
   const folder = q.data?.find((f) => f.projects.includes(p.id));
   // A Market mod is one row however many files it put in the folder; they toggle and go together.
@@ -274,27 +277,27 @@ function ModsDialog({ hub, p, open, onClose }: { hub: GtaHub; p: GtaProjectView;
                     <span className="gmods__name">{pwName(x.id)}</span>
                     <span className="gmods__meta">{x.version}</span>
                   </span>
-                  <IconButton size="sm" label={`Remove ${pwName(x.id)}`} onClick={() => api.gtaPortwatchRemove(x.id, folder.dir).then(reload).catch(fail("Couldn't remove it"))}>
+                  <IconButton size="sm" label={`Remove ${pwName(x.id)}`} onClick={() => setGoing({ name: pwName(x.id), note: removeNote(x.kind), run: () => api.gtaPortwatchRemove(x.id, folder.dir) })}>
                     <Trash size={16} />
                   </IconButton>
                   {x.kind === "mod" ? (
-                    <Switch checked={x.enabled} label={`${pwName(x.id)} ${x.enabled ? "on" : "off"}`} onChange={(v) => api.gtaPortwatchToggle(x.id, folder.dir, v).then(reload).catch(fail("Couldn't change it"))} />
+                    <Switch checked={x.enabled} label={`${pwName(x.id)} ${x.enabled ? "on" : "off"}`} onChange={(v) => void flipMod(qc, x, v).then(reload, (e) => { fail("Couldn't change it")(e); void reload(); })} />
                   ) : x.kind !== "vise" ? (
                     <button className="btn btn--sm" onClick={() => void openMod(x.id, toast)}>{x.kind === "files" ? "Open folder" : "Open"}</button>
                   ) : null}
                 </li>
               ))}
               {loose.map((m) => (
-                <li key={m.name + m.enabled} data-off={!m.enabled || undefined}>
+                <li key={m.name} data-off={!m.enabled || undefined}>
                   <PuzzlePiece size={18} className="gmods__icon" />
                   <span className="gmods__text">
                     <span className="gmods__name">{m.name}</span>
                     <span className="gmods__meta">{formatBytes(m.bytes)}</span>
                   </span>
-                  <IconButton size="sm" label={`Remove ${m.name}`} onClick={() => api.gtaModRemove(folder.dir, m.name).then(reload).catch(fail("Couldn't remove it"))}>
+                  <IconButton size="sm" label={`Remove ${m.name}`} onClick={() => setGoing({ name: m.name, note: "The file is deleted for good. Turn it off instead to keep it", run: () => api.gtaModRemove(folder.dir, m.name) })}>
                     <Trash size={16} />
                   </IconButton>
-                  <Switch checked={m.enabled} label={`${m.name} ${m.enabled ? "on" : "off"}`} onChange={(v) => api.gtaModToggle(folder.dir, m.name, v).then(reload).catch(fail("Couldn't change it"))} />
+                  <Switch checked={m.enabled} label={`${m.name} ${m.enabled ? "on" : "off"}`} onChange={(v) => void flipFile(qc, folder.dir, m.name, v).then(reload, (e) => { fail("Couldn't change it")(e); void reload(); })} />
                 </li>
               ))}
             </ul>
@@ -316,19 +319,19 @@ function ModsDialog({ hub, p, open, onClose }: { hub: GtaHub; p: GtaProjectView;
                       </span>
                       {installed ? (
                         <span className="gvers__now">Added</span>
-                      ) : working === m.id ? (
+                      ) : working[`mod:${m.id}`] ? (
                         <ModBusy id={`mod:${m.id}`} />
                       ) : (
                         <button
                           className="btn btn--sm btn--primary"
-                          onClick={() => {
-                            setWorking(m.id);
-                            api
-                              .gtaModInstallCatalog(m.id, folder.dir)
-                              .then(() => { toast({ title: `Successfully installed ${m.name}`, tone: "ok" }); reload(); })
-                              .catch(fail(`Couldn't get ${m.name}`))
-                              .finally(() => setWorking(null));
-                          }}
+                          onClick={() =>
+                            void during(`mod:${m.id}`, "Installing", () =>
+                              api
+                                .gtaModInstallCatalog(m.id, folder.dir)
+                                .then(() => { toast({ title: `Successfully installed ${m.name}`, tone: "ok" }); return reload(); })
+                                .catch(fail(`Couldn't get ${m.name}`)),
+                            )
+                          }
                         >
                           <DownloadSimple size={14} weight="bold" /> Install
                         </button>
@@ -342,6 +345,19 @@ function ModsDialog({ hub, p, open, onClose }: { hub: GtaHub; p: GtaProjectView;
           <p className="gpanel-note">Only add mods from people you trust</p>
         </>
       )}
+      <ConfirmDialog
+        open={!!going}
+        danger
+        title={`Remove ${going?.name ?? ""}?`}
+        description={going?.note ?? ""}
+        confirmLabel="Remove"
+        onCancel={() => setGoing(null)}
+        onConfirm={() => {
+          const g = going!;
+          setGoing(null);
+          g.run().then(reload).catch(fail("Couldn't remove it"));
+        }}
+      />
     </Dialog>
   );
 }

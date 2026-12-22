@@ -45,11 +45,12 @@ import { RollingNumber } from "@/components/ui/RollingNumber";
 import { useGtaInfo } from "@/pages/StoreDiscover";
 import { PegiBadge } from "@/components/store/Pegi";
 import type { GtaHub, GtaProjectView, GtaSettings, StoreMedia } from "@/types";
-import { GPU_NAMES, ProjectArt, currentProject, hasUpdate, useGtaProgress, shortGpu, useGtaActions, useGtaListenersOnce, useHelp, USUAL_FIXES, useHub, useLatest, useLogWindow, usePort, useSaveSettings, useUpdates } from "@/components/gta/shared";
+import { GPU_NAMES, ProjectArt, currentProject, gk, hasUpdate, shadersToCopy, useWorking, versionNote, useGtaProgress, shortGpu, useGtaActions, useGtaListenersOnce, useHelp, USUAL_FIXES, useHub, useLatest, useLogWindow, usePort, useSaveSettings, useUpdates } from "@/components/gta/shared";
 import { LaunchGate, ProjectAction, ProjectPage, ProjectRow, ProjectsTab, verdictFor } from "@/components/gta/Projects";
 import { SetupFacts } from "@/components/gta/Setup";
 import { PegiMark } from "@/components/store/Pegi";
 import { MediaViewer } from "@/components/media/MediaViewer";
+import { StoryCard, StoryGuide } from "@/components/gta/Story";
 import { BuildSettings, FitHint, RecommendLine, RecommendRow } from "@/components/gta/BuildSettings";
 import { fitLabels, hubValues, recommend, thisPc, upscaleName } from "@/components/gta/recommend";
 import { FoldersTab, LauncherIcon, ModsTab } from "@/components/gta/Library";
@@ -62,7 +63,8 @@ import { CrashCard, HealthLine, LastSession, pickGameFolder, useCache, useClearC
 import { move } from "@/app/nav";
 import { slideIn } from "@/utils/viewTransition";
 import "@/styles/gta.css";
-import { SkelDetail } from "@/components/ui/Skeleton";
+import { SkelDetail, SkelRows } from "@/components/ui/Skeleton";
+import { Swap } from "@/components/ui/Swap";
 
 const TABS = [
   { id: "", label: "Play" },
@@ -254,7 +256,8 @@ function Shelf({ id, title, link, extra, children }: { id: string; title: ReactN
 }
 
 function Recommended({ hub }: { hub: GtaHub }) {
-  const port = usePort().data;
+  const results = usePort();
+  const port = results.data;
   const latest = useLatest();
   const recs = useMemo(() => {
     const build = (p: GtaProjectView) => port?.builds.find((b) => b.key === p.portwatch);
@@ -278,7 +281,9 @@ function Recommended({ hub }: { hub: GtaHub }) {
       }
       link={{ to: "/gta6/builds", label: "All builds" }}>
       <ul className="grows">
-        {recs.map((p) => (
+        {/* The community's scores decide the order, so the rows wait for them instead of changing places. */}
+        {results.isLoading && <li><SkelRows count={3} thumb="square" label="Finding the best builds" /></li>}
+        {!results.isLoading && recs.map((p) => (
           <ProjectRow key={p.id} p={p} hub={hub} latest={latest[p.id]} build={port?.builds.find((b) => b.key === p.portwatch)} />
         ))}
       </ul>
@@ -364,7 +369,7 @@ function Recent({ hub }: { hub: GtaHub }) {
           <Segmented<"all" | "problems"> label="Show" value={only} onChange={setOnly} options={[{ value: "all", label: "Everything" }, { value: "problems", label: `Problems ${problems.length}` }]} />
         )}
       </div>
-      <div className="gact gswap" key={only + String(all)}>
+      <Swap id={only} className="gact" glide>
         {days.map((d) => (
           <div key={d.label} className="gact__day">
             <h3 className="gact__date">{d.label}</h3>
@@ -391,7 +396,7 @@ function Recent({ hub }: { hub: GtaHub }) {
             </ul>
           </div>
         ))}
-      </div>
+      </Swap>
       {(only === "problems" ? problems : hub.history).length > 5 && (
         <button className="btn btn--ghost btn--sm gact__more" onClick={() => setAll((x) => !x)}>
           {all ? "Show less" : `Show all ${(only === "problems" ? problems : hub.history).length}`}
@@ -433,7 +438,7 @@ function CurrentBuild({ p, hub }: { p: GtaProjectView; hub: GtaHub }) {
           <ProjectArt p={p} name={false} className="gcur__icon" />
           <span className="gcur__text">
             <span className="gcur__name">{p.name}</span>
-            <span className={`gcur__ver ${update ? "is-update" : ""}`}>{update ? `${p.installed!.version}, ${latest!.tag} is out` : latest?.tag ? `${p.installed!.version}, up to date` : p.installed!.version}</span>
+            <span className={`gcur__ver ${update ? "is-update" : ""}`}>{versionNote(p, latest)}</span>
           </span>
           <CaretRight size={14} className="gcur__go" />
         </Link>
@@ -530,36 +535,27 @@ function OtherLaunchers() {
   );
 }
 
-/** Builds played in other launchers, to install here too; shaders from American's Launcher come along. Nothing of theirs runs. */
+/** Builds played in other launchers, to install here too, and shaders American's Launcher built that can be copied. Nothing of theirs runs. */
 function ForeignBuilds({ hub }: { hub: GtaHub }) {
-  const q = useQuery({ queryKey: ["gta", "foreign-builds"], queryFn: api.gtaForeignBuilds, enabled: isDesktop, staleTime: 5 * 60_000 });
-  const qc = useQueryClient();
-  const toast = useUi((s) => s.toast);
+  const q = useQuery({ queryKey: gk.foreign, queryFn: api.gtaForeignBuilds, enabled: isDesktop, staleTime: 5 * 60_000 });
+  const a = useGtaActions();
   const progress = useGtaProgress((s) => s.map);
   const hidden = useHidden();
   const key = (b: { launcher: string; project: string }) => `${b.launcher}:${b.project}`;
   const now = (q.data ?? [])
     .filter((b) => !hidden.has(key(b)))
     .map((b) => ({ b, p: hub.projects.find((x) => x.id === b.project) }))
-    .filter(({ b, p }) => p && (!p.installed || (b.cacheBytes > 200 * 1048576 && (b.oursBytes ?? 0) < b.cacheBytes * 0.6)));
+    .filter(({ b, p }) => p && (!p.installed || shadersToCopy(b)));
   const { ref, drawn } = useAway<HTMLElement>(now.length > 0);
   // Folding away it still shows what it offered.
   const last = useRef(now);
   if (now.length) last.current = now;
   const offers = last.current;
   if (!drawn || !offers.length) return null;
-  const bring = (id: string, name: string) =>
-    api
-      .gtaImportCache(id)
-      .then(() => {
-        toast({ title: `${name}'s shaders are copied`, body: "The next start takes minutes instead of half an hour", tone: "ok" });
-        qc.invalidateQueries({ queryKey: ["gta", "foreign-builds"] });
-      })
-      .catch((e) => toast({ title: "Couldn't bring them over", body: String((e as Error)?.message ?? e), tone: "danger" }));
   const says = (b: (typeof offers)[number]["b"], here: boolean) => {
     if (b.cacheBytes < 200 * 1048576) return `You have it in ${b.launcherName}`;
     const gb = (b.cacheBytes / 1073741824).toFixed(1);
-    return here ? `${gb} GB of shaders are built in ${b.launcherName} so copy them for a quick first start` : `${gb} GB of shaders are built in ${b.launcherName} and come along when you install it`;
+    return here ? `${gb} GB of shaders are built in ${b.launcherName} so copy them for a quick first start` : `Once it's installed you can copy ${gb} GB of shaders from ${b.launcherName}`;
   };
   return (
     <section ref={ref} className="gsec" aria-labelledby="al-o-h">
@@ -581,7 +577,7 @@ function ForeignBuilds({ hub }: { hub: GtaHub }) {
               </span>
               <span className="litem__actions">
                 {p!.installed ? (
-                  <button className="btn btn--sm btn--primary gsteady" disabled={!!prog || p!.busy || p!.running} data-tip={p!.running ? "Close the game first" : undefined} onClick={() => bring(p!.id, p!.name)}>
+                  <button className="btn btn--sm btn--primary gsteady" disabled={!!prog || p!.busy || p!.running} data-tip={p!.running ? "Close the game first" : undefined} onClick={() => void a.copyShaders(p!)}>
                     {prog?.stage === "copy" ? (prog.total ? `Copying ${Math.floor((prog.received / prog.total) * 100)}%` : "Getting ready") : "Copy shaders"}
                   </button>
                 ) : (
@@ -603,27 +599,31 @@ function PlayHome({ hub }: { hub: GtaHub }) {
   // The build being played right now, for the live graphs at the top.
   const live = hub.projects.find((p) => p.running);
   return (
-    <div className="gstack">
-      {live && <LivePerf perfKey={`gta:${live.id}`} running />}
-      <GetStarted hub={hub} />
-      <CrashCard hub={hub} p={current} />
-      {/* Coming from another launcher: what can come along goes first. */}
-      <OtherLaunchers />
-      {!current && <ForeignBuilds hub={hub} />}
-      {!current && <Recommended hub={hub} />}
-      <div className="gplay">
-        <div className="gplay__main">
-          {current && (played ? <LastSession p={current} /> : <FirstSession p={current} />)}
-          <Recent hub={hub} />
+    <>
+      <RecommendLine hub={hub} />
+      <div className="gstack">
+        {live && <LivePerf perfKey={`gta:${live.id}`} running />}
+        <GetStarted hub={hub} />
+        <CrashCard hub={hub} p={current} />
+        {/* Coming from another launcher: what can come along goes first. */}
+        <OtherLaunchers />
+        {!current && <ForeignBuilds hub={hub} />}
+        {!current && <Recommended hub={hub} />}
+        <div className="gplay">
+          <div className="gplay__main">
+            <StoryCard />
+            {current && (played ? <LastSession p={current} /> : <FirstSession p={current} />)}
+            <Recent hub={hub} />
+          </div>
+          <aside className="gplay__side">
+            {current && <CurrentBuild p={current} hub={hub} />}
+            {current && <ForeignBuilds hub={hub} />}
+          </aside>
         </div>
-        <aside className="gplay__side">
-          {current && <CurrentBuild p={current} hub={hub} />}
-          {current && <ForeignBuilds hub={hub} />}
-        </aside>
+        <Media />
+        <AboutGame />
       </div>
-      <Media />
-      <AboutGame />
-    </div>
+    </>
   );
 }
 
@@ -645,6 +645,7 @@ function FirstSession({ p }: { p: GtaProjectView }) {
 function StorageRow({ p }: { p: GtaProjectView }) {
   const cache = useCache(p);
   const clear = useClearCache();
+  const clearing = useWorking((s) => !!s.map[`clear:${p.id}`]);
   const a = useGtaActions();
   const toast = useUi((s) => s.toast);
   const [forget, setForget] = useState(false);
@@ -661,7 +662,7 @@ function StorageRow({ p }: { p: GtaProjectView }) {
         <span className="gstore__meta">{facts.length ? facts.join(", ") : "Nothing kept besides the build"}</span>
       </span>
       <span className="gline gline--tight">
-        {!!cache.bytes && cache.bytes > 1048576 && <button className="btn btn--ghost btn--sm" disabled={p.running} onClick={() => clear.ask(p, cache.dirs)}>Clear shaders</button>}
+        {!!cache.bytes && cache.bytes > 1048576 && <button className="btn btn--ghost btn--sm" disabled={p.running || clearing} aria-busy={clearing || undefined} onClick={() => clear.ask(p, cache.dirs)}>{clearing ? "Clearing" : "Clear shaders"}</button>}
         {prev && <button className="btn btn--ghost btn--sm" disabled={p.busy} onClick={() => setForget(true)}>Remove {prev.version}</button>}
         {p.place === "own" && !p.custom && (
           <button
@@ -890,19 +891,17 @@ function HubSettings({ hub }: { hub: GtaHub }) {
 
 /** Where the banner and what follows it sit, in layout terms (transforms don't count). */
 type Layout = {
+  /** The banner's top on screen. */
+  top: number;
   hero: number;
   img: string;
   logo: { x: number; y: number; w: number; h: number } | null;
   below: Record<string, number>;
-  /** The recommended settings line on Play only, and a copy of it so it can fade away with the health line. */
-  line: { x: number; y: number; w: number; opacity: number; copy: HTMLElement } | null;
 };
 const BELOW = [".glaunch", ".ghealth", ".ghub__tabbar"];
-/** The recommended settings line under the health line (Play only). */
-const LINE = ".grecline";
 /** The game's wordmark, or its name while there's no wordmark. */
 const LOGO = ".ghero__logo, .hero__content > .hero__title";
-const MOVE_MS = 480;
+const MOVE_MS = 440;
 const MOVE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 /** Where everything is right now, halfway through a move if one is running, so a new tab carries on from there. */
@@ -918,25 +917,22 @@ function layoutOf(page: HTMLElement): Layout | null {
     if (el) below[sel] = el.getBoundingClientRect().top - hr.top;
   }
   const img = hero.querySelector<HTMLElement>(":scope > img");
-  const lineEl = page.querySelector<HTMLElement>(LINE);
-  const lnr = lineEl?.getBoundingClientRect();
-  const line = lineEl && lnr && lnr.height > 0 ? { x: lnr.left - hr.left, y: lnr.top - hr.top, w: lnr.width, opacity: Number(getComputedStyle(lineEl).opacity), copy: lineEl.cloneNode(true) as HTMLElement } : null;
   // The banner's edge as it shows: its box less what a move has clipped off the bottom of it.
   const inset = /^inset\(([^)]*?)(?: round .*)?\)$/.exec(getComputedStyle(hero).clipPath)?.[1].trim().split(/\s+/).map(parseFloat) ?? [];
   const cut = inset[2] ?? inset[0] ?? 0;
-  return { hero: hero.offsetHeight - cut, img: img ? getComputedStyle(img).transform : "none", logo: lr ? { x: lr.left - hr.left, y: lr.top - hr.top, w: lr.width, h: lr.height } : null, below, line };
+  return { top: hr.top, hero: hero.offsetHeight - cut, img: img ? getComputedStyle(img).transform : "none", logo: lr ? { x: lr.left - hr.left, y: lr.top - hr.top, w: lr.width, h: lr.height } : null, below };
 }
 
-/** The banner from its old size to its new one, on transforms and a clip only. */
 /** The banner move under way: only it may put the banner's own clipping back when it ends. */
 let lastClip: Animation | null = null;
+/** The banner from its old size to its new one, on transforms and a clip only. */
 function bannerMove(page: HTMLElement, a: Layout, b: Layout, scrolled = 0): Animation[] {
   const hero = page.querySelector<HTMLElement>(".ghero");
-  if (!hero || (Math.abs(a.hero - b.hero) < 1 && scrolled < 1)) return [];
+  if (!hero || (Math.abs(a.hero - b.hero) < 1 && Math.abs(scrolled) < 1)) return [];
   const opts: KeyframeAnimationOptions = { duration: MOVE_MS, easing: MOVE_EASE };
   const out: Animation[] = [];
   // Left scrolled down a little: start the page that much higher on the same curve, so the moves add up to one.
-  if (scrolled > 0) out.push(page.animate([{ transform: `translateY(${-scrolled}px)` }, { transform: "none" }], opts));
+  if (Math.abs(scrolled) >= 1) out.push(page.animate([{ transform: `translateY(${-scrolled}px)` }, { transform: "none" }], opts));
   // The picture keeps its full size (gta.css); the banner's edge moves over it.
   const radius = getComputedStyle(hero).borderRadius;
   const round = radius && radius !== "0px" ? ` round ${radius}` : "";
@@ -969,35 +965,6 @@ function bannerMove(page: HTMLElement, a: Layout, b: Layout, scrolled = 0): Anim
   }
   const body = page.querySelector<HTMLElement>(".ghub__body");
   if (body && Math.abs(tabsShift) >= 1) out.push(body.animate([{ transform: `translateY(${tabsShift}px)` }, { transform: "none" }], opts));
-  // The recommended settings line moves exactly like the health line above it.
-  const health = (a.below[".ghealth"] ?? 0) - (b.below[".ghealth"] ?? 0);
-  const lineNow = page.querySelector<HTMLElement>(LINE);
-  if (lineNow && !a.line) {
-    out.push(lineNow.animate([{ transform: `translateY(${health}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], opts));
-  } else if (lineNow && a.line && b.line && (Math.abs(a.line.y - b.line.y) >= 1 || a.line.opacity < 1)) {
-    out.push(lineNow.animate([{ transform: `translateY(${a.line.y - b.line.y}px)`, opacity: a.line.opacity }, { transform: "none", opacity: 1 }], opts));
-  } else if (!lineNow && a.line) {
-    // Placed within the page, not the window, so it moves with the page when that moves too.
-    const r = hero.getBoundingClientRect();
-    const p = page.getBoundingClientRect();
-    const ghost = a.line.copy;
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.inert = true;
-    Object.assign(ghost.style, { position: "absolute", top: `${r.top - p.top + a.line.y}px`, left: `${r.left - p.left + a.line.x}px`, width: `${a.line.w}px`, margin: "0", zIndex: "2", pointerEvents: "none" });
-    page.appendChild(ghost);
-    const fade = ghost.animate(
-      [
-        { transform: "none", opacity: a.line.opacity },
-        // Gone before halfway; its place isn't set here, so it keeps its distance to the line above
-        { opacity: 0, offset: 0.45 },
-        { transform: `translateY(${-health}px)`, opacity: 0 },
-      ],
-      opts,
-    );
-    const gone = () => ghost.remove();
-    fade.finished.then(gone, gone);
-    out.push(fade);
-  }
   return out;
 }
 
@@ -1048,10 +1015,7 @@ export function GtaHubPage() {
     const note = () => {
       const page = pageRef.current;
       const now = page && layoutOf(page);
-      if (!now) return;
-      laid.current = now;
-      const t = getComputedStyle(page).transform;
-      if (t !== "none") move.from -= new DOMMatrix(t).m42;
+      if (now) laid.current = now;
     };
     move.before = note;
     return () => {
@@ -1081,34 +1045,33 @@ export function GtaHubPage() {
     if (!page) return;
     anims.current.forEach((x) => x.cancel());
     anims.current = [];
-    page.querySelectorAll(`:scope > ${LINE}`).forEach((x) => x.remove());
     // End any picture drift now so its new place is read as at rest.
     page.querySelector(".ghero > img")?.getAnimations().forEach((x) => x.finish());
+    // The old content has faded away (App.tsx): the new one takes over from there.
+    move.leaving?.cancel();
+    move.leaving = undefined;
     const before = laid.current;
+    const main = document.getElementById("main");
+    if (main) main.scrollTop = move.restore ?? 0;
     const after = layoutOf(page);
     laid.current = after;
     const body = page.querySelector<HTMLElement>(".ghub__body");
     const calm = calmMotion();
     if (move.kind !== "live" || calm || !body) return;
     const x = TABS.findIndex((t) => t.id === tab) > TABS.findIndex((t) => t.id === from) ? 24 : -24;
-    anims.current.push(body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }));
-    const slide = slideIn(body, { x, y: 0 }, { duration: 420, prop: "offset" });
-    if (slide) anims.current.push(slide);
-    // Past the banner the scroll carries the move (App.tsx); otherwise jump to the top and glide from there.
-    let glide = move.glide;
-    let scrolled = glide ? 0 : move.from;
-    const main = document.getElementById("main");
-    if (glide && before && after && main) {
-      const shift = (after.below[".ghub__tabbar"] ?? 0) - (before.below[".ghub__tabbar"] ?? 0);
-      const shows = Math.max(before.hero, before.below[".ghub__tabbar"] ?? 0);
-      if (Math.abs(shift) >= 1 && move.from < shows) {
-        glide = false;
-        move.carried = true;
-        scrolled = move.from;
-        main.scrollTop = 0;
-      }
+    // Scrolled past the banner: nothing to resize from, so the page comes in from just above as one piece.
+    const past = (l: Layout | null) => !!l && Math.max(l.hero, l.below[".ghub__tabbar"] ?? 0) + l.top < 60;
+    if (past(before) || past(after)) {
+      anims.current.push(page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }));
+      const drop = slideIn(page, { x: 0, y: -32 }, { duration: 360, prop: "translate" });
+      if (drop) anims.current.push(drop);
+      return;
     }
-    if (before && after && !glide) anims.current.push(...bannerMove(page, before, after, scrolled));
+    anims.current.push(body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }));
+    const slide = slideIn(body, { x, y: 0 }, { duration: 360, prop: "offset" });
+    if (slide) anims.current.push(slide);
+    // The banner and all below it glide from where they stood, a little scrolled or not.
+    if (before && after) anims.current.push(...bannerMove(page, before, after, after.top - before.top));
   }, [tab]);
   useGtaListenersOnce();
   useAutoUpdate(q.data);
@@ -1138,6 +1101,15 @@ export function GtaHubPage() {
     );
   }
 
+  // The mission guide belongs to the saves: it follows the one in use.
+  if (tab === "saves" && id === "guide") {
+    return (
+      <div className="page ghub gmodpage" ref={pageRef}>
+        <StoryGuide />
+      </div>
+    );
+  }
+
   const known = TABS.some((t) => t.id === tab);
   const { current } = currentProject(hub);
   return (
@@ -1146,7 +1118,6 @@ export function GtaHubPage() {
         <HubHero compact={tab !== ""} />
         <LaunchBar hub={hub} />
         <HealthLine hub={hub} p={current} />
-        <RecommendLine hub={hub} active={tab === ""} />
         <div className="ghub__tabbar">
           <nav className="page-tabs" aria-label="GTA VI hub" ref={tabsRef}>
             {TABS.map((t) => (

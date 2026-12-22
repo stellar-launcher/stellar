@@ -1,4 +1,5 @@
 // GTA VI hub: the projects catalog and a project's own page.
+import { Fold } from "@/components/ui/Fold";
 import { GpuMaker } from "@/components/game/PlatformLogo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -16,7 +17,7 @@ import { CachedImage } from "@/components/game/CachedImage";
 import { formatBytes, formatDate, formatHours, relativeTime } from "@/utils/format";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import type { GtaHub, GtaLatest, GtaProjectView } from "@/types";
-import { HubBack, GATE, GPU_NAMES, GpuChips, ProjectArt, Score, gk, hasUpdate, timeLeft, useGtaActions, useGtaProgress, useHub, useLatest, useHelp, USUAL_FIXES, useLaunchGate, useLogWindow, usePort, useProjectArt, useRunning, useSkips, type PortBuild } from "./shared";
+import { HubBack, GATE, GPU_NAMES, GpuChips, ProjectArt, Score, gk, hasUpdate, timeLeft, useGtaActions, useWorking, useGtaProgress, useHub, useLatest, useHelp, USUAL_FIXES, useLaunchGate, useLogWindow, usePort, useProjectArt, useRunning, useSkips, type PortBuild } from "./shared";
 import { useMissing, usePcSetup } from "./PcSetup";
 import { useSettings } from "@/stores/settings";
 import { CustomDialog } from "./Extras";
@@ -24,6 +25,7 @@ import { PortStatusTab } from "./PortStatus";
 import { buildVerdict, type Verdict } from "./recommend";
 import { SessionTable, useCache, useClearCache, useFixes } from "./Doctor";
 import { SkelRows } from "@/components/ui/Skeleton";
+import { Swap } from "@/components/ui/Swap";
 
 // ------------------------------------------------------------------ main action button
 
@@ -50,6 +52,7 @@ function ProjectButton({ p, latest, size = "md", hub }: { p: GtaProjectView; lat
     first.current = false;
   }, []);
   const swap = first.current ? undefined : "";
+  const doing = useWorking((s) => s.map[`run:${p.id}`]);
   if (prog || p.busy) {
     // Downloading, installing or setting up: the button fills up, with a cancel button while it can be stopped.
     const pct = prog && (prog.stage === "download" || prog.stage === "copy" || prog.stage === "extract" || prog.stage === "move") && prog.total > 0 ? Math.min(100, (prog.received / prog.total) * 100) : null;
@@ -87,6 +90,14 @@ function ProjectButton({ p, latest, size = "md", hub }: { p: GtaProjectView; lat
             <X size={13} weight="bold" />
           </button>
         )}
+      </span>
+    );
+  }
+  if (doing) {
+    return (
+      <span key="doing" className={size === "lg" ? "btn btn--lg gaction grun" : cls} role="status" aria-live="polite" aria-disabled="true" data-swap={swap}>
+        <span className={size === "lg" ? "grun__spin" : "spinner"} aria-hidden="true" />
+        <span className={size === "lg" ? "grun__text" : undefined}>{doing}</span>
       </span>
     );
   }
@@ -184,11 +195,20 @@ export function GtaLogWindow() {
 /** A quiet line under a build while it downloads: size, speed and time left. */
 export function InstallDetail({ id, className = "" }: { id: string; className?: string }) {
   const prog = useGtaProgress((s) => s.map[id]);
-  if (!prog || prog.stage !== "download" || prog.total <= 0) return null;
-  const text = prog.message?.startsWith("Connection")
-    ? "Reconnecting and picking up where it stopped"
-    : [`${formatBytes(prog.received)} of ${formatBytes(prog.total)}`, prog.rate > 0 ? `${formatBytes(prog.rate)} a second` : null, timeLeft(prog)].filter(Boolean).join(", ");
-  return <span className={`gdetail ${className}`} aria-live="off">{text}</span>;
+  const now = !!prog && prog.stage === "download" && prog.total > 0;
+  const text = !now
+    ? null
+    : prog.message?.startsWith("Connection")
+      ? "Reconnecting and picking up where it stopped"
+      : [`${formatBytes(prog.received)} of ${formatBytes(prog.total)}`, prog.rate > 0 ? `${formatBytes(prog.rate)} a second` : null, timeLeft(prog)].filter(Boolean).join(", ");
+  // It opens and closes its line, so nothing below jumps, and folds away still saying the last thing.
+  const last = useRef(text);
+  if (text) last.current = text;
+  return (
+    <Fold open={now} className={className}>
+      <span className="gdetail" aria-live="off">{last.current}</span>
+    </Fold>
+  );
 }
 
 export function ProjectMenu({ p, hub, onUninstall, details = true }: { p: GtaProjectView; hub: GtaHub; onUninstall: () => void; details?: boolean }) {
@@ -317,7 +337,7 @@ export function ProjectRow({ p, hub, latest, build }: { p: GtaProjectView; hub: 
         <ProjectArt p={p} name={false} className="grow__icon" />
         <span className="grow__text">
           <span className="grow__title">
-            {p.name}
+            <span className="grow__name">{p.name}</span>
             {fav && <Heart size={13} weight="fill" className="grow__fav" aria-label="Favourite" />}
             {status && <span className={`grow__status is-${status.tone}`}>{status.text}</span>}
             {p.installed && <span className="grow__ver gmono">{p.installed.version}</span>}
@@ -356,9 +376,9 @@ export function ProjectsTab({ hub }: { hub: GtaHub }) {
       <div className="gbar">
         <Segmented<"builds" | "community"> label="Show" value={view} onChange={setView} options={[{ value: "builds", label: "Builds" }, { value: "community", label: "Community results" }]} />
       </div>
-      <div className="gswap" key={view}>
+      <Swap id={view}>
         {view === "community" ? <PortStatusTab hub={hub} /> : <BuildList hub={hub} />}
-      </div>
+      </Swap>
     </div>
   );
 }
@@ -629,16 +649,21 @@ export function Notes({ text }: { text: string }) {
   );
 }
 
-export function LaunchOptions({ p }: { p: GtaProjectView }) {
+export function LaunchOptions({ p, bare }: { p: GtaProjectView; /** Already on a card. */ bare?: boolean }) {
   const toast = useUi((s) => s.toast);
   const a = useGtaActions();
   const [args, setArgs] = useState(p.installed?.extraArgs ?? "");
   const [rows, setRows] = useState<{ k: string; v: string }[]>(() => Object.entries(p.installed?.env ?? {}).map(([k, v]) => ({ k, v })));
   // Changed elsewhere (Build settings): show what's saved now so saving here doesn't undo it.
   const saved = JSON.stringify(p.installed?.env ?? {});
-  useEffect(() => {
-    setRows(Object.entries(JSON.parse(saved) as Record<string, string>).map(([k, v]) => ({ k, v })));
-  }, [saved]);
+  // Another build in the same place only changes what's in the fields.
+  const who = `${p.id} ${p.installed?.version ?? ""}`;
+  const [of, setOf] = useState({ who, saved });
+  if (of.who !== who || of.saved !== saved) {
+    setOf({ who, saved });
+    setRows(Object.entries(p.installed?.env ?? {}).map(([k, v]) => ({ k, v })));
+    if (of.who !== who) setArgs(p.installed?.extraArgs ?? "");
+  }
   const qc = useQueryClient();
   const save = async () => {
     const env = Object.fromEntries(rows.filter((r) => r.k.trim()).map((r) => [r.k.trim(), r.v]));
@@ -662,11 +687,10 @@ export function LaunchOptions({ p }: { p: GtaProjectView }) {
     setRows((r) => [...r.filter((x) => !found.some((f) => f.k === x.k)), ...found]);
   };
   return (
-    <div className="card gform">
+    <div className={bare ? "gform" : "card gform"} data-morph="height">
       <div className="field">
         <label htmlFor="lo-args">Extra arguments</label>
         <input id="lo-args" className="input mono" value={args} onChange={(e) => setArgs(e.target.value)} placeholder="--fullscreen" spellCheck={false} />
-        
       </div>
       <div className="field">
         <span className="field__label">Environment variables</span>
@@ -1058,7 +1082,7 @@ export function ProjectPage({ hub, id }: { hub: GtaHub; id: string }) {
               ) : rels.length === 0 ? (
                 <p className="faint gpad">No releases yet</p>
               ) : (
-                <ul className="gversions">
+                <ul className="gversions" data-morph="height">
                   {(showAll ? rels : rels.slice(0, 6)).map((r) => {
                     const current = p.installed?.version === r.tag;
                     return (

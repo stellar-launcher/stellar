@@ -69,13 +69,13 @@ export function ColorPicker({
     setPos({ left: Math.min(window.innerWidth - w - 12, Math.max(12, r.left + r.width / 2 - w / 2)), top: below ? r.bottom + 10 : r.top - 10 - h });
   }, [open]);
 
-  const close = () => {
+  const close = (refocus = false) => {
     if (!open || closing) return;
     setClosing(true);
     window.setTimeout(() => {
       setOpen(false);
       setClosing(false);
-      trigger.current?.focus();
+      if (refocus) trigger.current?.focus();
     }, 120);
   };
 
@@ -89,12 +89,20 @@ export function ColorPicker({
     const key = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        close();
+        close(true);
       }
     };
+    // It stands on its own, so it goes when its swatch moves away under it.
+    const moved = (e: Event) => {
+      if (!(e.target instanceof Node) || !panel.current?.contains(e.target)) close();
+    };
+    window.addEventListener("scroll", moved, true);
+    window.addEventListener("resize", moved);
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("keydown", key, true);
     return () => {
+      window.removeEventListener("scroll", moved, true);
+      window.removeEventListener("resize", moved);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("keydown", key, true);
     };

@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { move, planMove, stillMove, tabStep } from "@/app/nav";
-import { canTransition, glideToTop, slideIn, stopGlide, withTransition } from "@/utils/viewTransition";
+import { canTransition, slideIn, withTransition } from "@/utils/viewTransition";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useSettings } from "@/stores/settings";
 import { AppShell } from "@/layouts/AppShell";
 import { railHole } from "@/layouts/CinematicRail";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { isDesktop } from "@/services/api";
+import { openPage } from "@/utils/opening";
 import { HomePage } from "@/pages/Home";
 import { LibraryPage } from "@/pages/Library";
 import { GameDetailPage } from "@/pages/GameDetail";
@@ -59,40 +60,94 @@ function StartRedirect() {
 /** The live animations of the page or tab arriving, so a new move can stop them. */
 let arriving: Animation[] = [];
 
+/** The old tab stops fading away and comes back. */
+function letGo() {
+  const gone = move.leaving;
+  if (!gone) return;
+  move.leaving = undefined;
+  const el = (gone.effect as KeyframeEffect | null)?.target;
+  const from = el ? getComputedStyle(el).opacity : "1";
+  gone.cancel();
+  el?.animate([{ opacity: from }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
+}
+
+/** How far down each visited page was, so going back lands where the player left. */
+const places = new Map<string, number>();
+
+/** The scroll being put back; a newer page makes an older one stop. */
+let settling = 0;
+
+/** Scrolls to a place as soon as the page is tall enough for it, unless the player scrolls first. */
+function settleAt(main: HTMLElement, top: number) {
+  const turn = ++settling;
+  main.scrollTop = top;
+  if (top < 1) return;
+  const until = performance.now() + 900;
+  let last = main.scrollTop;
+  const mine = () => settling++;
+  const events = ["wheel", "pointerdown", "keydown"] as const;
+  events.forEach((e) => window.addEventListener(e, mine, { once: true, passive: true }));
+  const step = () => {
+    // Moved by something else in between (a controller): it's theirs now.
+    const end = main.scrollTop >= main.scrollHeight - main.clientHeight - 2;
+    const ours = turn === settling && (main.scrollTop >= last - 2 || end);
+    if (ours && Math.abs(main.scrollTop - top) > 2) main.scrollTop = top;
+    last = main.scrollTop;
+    if (ours && performance.now() < until) return void requestAnimationFrame(step);
+    events.forEach((e) => window.removeEventListener(e, mine));
+  };
+  requestAnimationFrame(step);
+}
+
 /** The pages: every move between them is shown as one view transition. */
 function PageRoutes() {
   const loc = useLocation();
+  const how = useNavigationType();
   const [shown, setShown] = useState(loc);
   const top = useRef(false);
+  const latest = useRef(loc);
+  latest.current = loc;
   /** Cinematic: how far the next page rises from as it arrives, once the last one has gone. */
   const cineIn = useRef<{ from: number; at: number } | null>(null);
-  /** Where the tab bar was on screen when a tab changed from scrolled down (see the glide). */
-  const glideFrom = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (loc === shown) return;
     // The same page with other parameters (a filter in the address): nothing to carry out.
-    if (loc.pathname === shown.pathname) return setShown(loc);
+    if (loc.pathname === shown.pathname) {
+      // Back on the same tab before it was gone: it comes back up from where it had faded to.
+      letGo();
+      // The same for a page of the Cinematic look that had started to leave.
+      arriving.forEach((a) => a.cancel());
+      arriving = [];
+      cineIn.current = null;
+      return setShown(loc);
+    }
     const main = document.getElementById("main");
     const scrolled = (main?.scrollTop ?? 0) > 4;
-    const plan = planMove(shown.pathname, loc.pathname, scrolled);
+    const plan = planMove(shown.pathname, loc.pathname);
     move.kind = plan.kind;
-    move.glide = !!plan.glide;
-    stopGlide();
-    move.from = main?.scrollTop ?? 0;
     move.last = shown.pathname;
-    move.restore = undefined;
-    move.before?.();
+    places.set(shown.key, main?.scrollTop ?? 0);
+    move.restore = how === "POP" ? places.get(loc.key) : undefined;
     const swap = () => {
+      // Gone somewhere else before this one was drawn.
+      if (latest.current !== loc) return;
       top.current = plan.top;
       setShown(loc);
     };
-    // The page animates itself, or the move is hidden: nothing to carry out.
-    if (plan.kind === "live" && plan.glide && main && canTransition()) {
-      top.current = false;
-      glideFrom.current = main.querySelector(".ghub__tabbar")?.getBoundingClientRect().top ?? null;
-      setShown(loc);
-      return;
+    // A tab of the hub: the old content fades first, then the hub moves itself with the new one in place (GtaHub.tsx).
+    const body = plan.kind === "live" && !stillMove.next && canTransition() ? main?.querySelector<HTMLElement>(".ghub__body") : null;
+    if (body) {
+      const from = getComputedStyle(body).opacity;
+      move.leaving?.cancel();
+      move.leaving = body.animate([{ opacity: from }, { opacity: 0 }], { duration: 80, easing: "ease-out", fill: "forwards" });
+      const t = window.setTimeout(() => {
+        // Where everything is now, as an earlier move may still have been going.
+        move.before?.();
+        swap();
+      }, 70);
+      return () => window.clearTimeout(t);
     }
+    move.before?.();
     if (plan.kind === "live" || stillMove.next) {
       stillMove.next = false;
       return swap();
@@ -185,17 +240,7 @@ function PageRoutes() {
       return;
     }
     const main = document.getElementById("main");
-    if (top.current && main) main.scrollTop = move.restore ?? 0;
-    const from = glideFrom.current;
-    glideFrom.current = null;
-    const bar = from != null ? main?.querySelector(".ghub__tabbar") : null;
-    if (main && move.carried) {
-      // The hub moved itself (its banner still showed) and put the view at the top already.
-      move.carried = false;
-    } else if (main && bar && from != null) {
-      main.scrollTop += bar.getBoundingClientRect().top - from;
-      void glideToTop(main);
-    }
+    if (top.current && main) settleAt(main, move.restore ?? 0);
     // Cinematic: the new page rises into place (or settles from above) as it fades in.
     const rise = cineIn.current;
     cineIn.current = null;
@@ -263,6 +308,9 @@ export function App() {
     load();
   }, [load]);
   useEffect(preloadPages, []);
+  useLayoutEffect(() => {
+    if (loaded) openPage();
+  }, [loaded]);
 
   if (!loaded) return null;
   return (

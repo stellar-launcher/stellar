@@ -176,7 +176,8 @@ pub fn dismiss_duplicate(state: S, key: String) -> AppResult<()> {
 
 // ------------------------------------------------------------------ launching
 
-#[tauri::command]
+/// Off the window's own thread: Windows can ask about administrator rights first, or wake a sleeping disk.
+#[tauri::command(async)]
 pub fn launch_game(app: AppHandle, id: i64) -> AppResult<()> {
     launcher::launch(&app, id)
 }
@@ -605,7 +606,7 @@ pub fn set_setting(app: AppHandle, state: S, key: String, value: serde_json::Val
             drop(conn);
             crate::notifications::prune(&app);
         }
-        "fetchArtwork" | "onboardingDone" if value.as_bool() == Some(true) => {
+        "fetchArtwork" | "onboardingDone" | "artworkChosen" if value.as_bool() == Some(true) => {
             drop(conn);
             metadata::enrich_in_background(app);
         }

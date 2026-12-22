@@ -133,6 +133,11 @@ pub fn launch(app: &AppHandle, id: i64) -> AppResult<()> {
     if state.running.lock().unwrap().contains_key(&id) {
         return Err(AppError::msg(format!("{} is already running", game.title)));
     }
+    // Pressed twice: the first press is still starting it.
+    if state.launching.lock().unwrap().get(&id).is_some_and(|t| now_ms() - t < 5000) {
+        return Ok(());
+    }
+    state.launching.lock().unwrap().insert(id, now_ms());
     emit(app, id, "launching", None);
 
     // GTA VI added from its hub: Stellar starts the hub's chosen build itself.
@@ -177,10 +182,10 @@ pub fn launch(app: &AppHandle, id: i64) -> AppResult<()> {
     let conn = state.db.lock().unwrap();
     match &result {
         Ok(()) => {
-            state.launching.lock().unwrap().insert(id, now_ms());
             let _ = db::add_activity(&conn, Some(id), "launched", Some(&game.source));
         }
         Err(e) => {
+            state.launching.lock().unwrap().remove(&id);
             let _ = db::add_activity(&conn, Some(id), "launch_failed", Some(&e.0));
             drop(conn);
             emit(app, id, "failed", Some(e.0.clone()));
@@ -219,9 +224,9 @@ fn watch_list(app: &AppHandle) -> Watches {
         let rows = conn
             .prepare(
                 "SELECT p.id, g.install_path, p.exclude_tracking, COALESCE(p.u_title, p.title), COALESCE(p.u_cover_url, p.cover_url), g.launch_uri, p.logo_url, p.source, p.source_id,
-                        COALESCE(g.u_exe_path, g.exe_path)
+                        COALESCE(g.u_exe_path, g.exe_path), g.u_exe_path
                  FROM games g JOIN games p ON p.id = COALESCE(g.merged_into, g.id)
-                 WHERE g.installed = 1 AND (g.install_path IS NOT NULL OR g.launch_uri = ?1)",
+                 WHERE g.installed = 1 AND (g.install_path IS NOT NULL OR g.u_exe_path IS NOT NULL OR g.launch_uri = ?1)",
             )
             .and_then(|mut stmt| {
                 stmt.query_map([crate::gta::LIBRARY_URI], |r| {
@@ -234,7 +239,7 @@ fn watch_list(app: &AppHandle) -> Watches {
                         crate::discord::picture(&r.get::<_, Option<String>>(7)?.unwrap_or_default(), &r.get::<_, Option<String>>(8)?.unwrap_or_default(), logo.as_deref(), cover.as_deref())
                     };
                     let exe = r.get::<_, Option<String>>(9)?;
-                    Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?, picture, gta, exe))
+                    Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?, picture, gta, exe, r.get::<_, Option<String>>(10)?))
                 })
                 .map(|it| it.filter_map(Result::ok).collect::<Vec<_>>())
             })
@@ -243,33 +248,43 @@ fn watch_list(app: &AppHandle) -> Watches {
     };
     let mut list = vec![];
     let mut gta_id = None;
-    for (id, path, excl, title, cover, gta, exe) in rows {
+    for (id, path, excl, title, cover, gta, exe, own) in rows {
         let prefixes = if gta {
             gta_id = Some(id);
             crate::gta::play_dirs(app)
         } else {
-            let mut p = path.unwrap_or_default().to_lowercase().replace('/', "\\");
-            // Refuse dangerously broad prefixes like "c:\" that would match everything.
-            if p.trim_end_matches('\\').len() < 6 {
-                continue;
-            }
-            if is_shared_folder(&p) {
-                // Downloads or the desktop hold other programs too: only this one is the game.
-                let exe = exe.unwrap_or_default().to_lowercase().replace('/', "\\");
-                if !exe.ends_with(".exe") {
-                    continue;
-                }
-                p = exe;
-            } else if !p.ends_with('\\') {
-                p.push('\\');
-            }
-            vec![p]
+            watched(path.as_deref(), exe.as_deref(), own.as_deref())
         };
         for prefix in prefixes {
             list.push(Watch { id, prefix, track: excl == 0, title: title.clone(), cover: cover.clone(), gta });
         }
     }
     Watches { list, track_all, presence, gta_id }
+}
+
+/// What to watch for a game: its folder, or its one program in a folder shared with others, and the player's own program.
+fn watched(folder: Option<&str>, exe: Option<&str>, own: Option<&str>) -> Vec<String> {
+    let clean = |p: Option<&str>| p.unwrap_or_default().to_lowercase().replace('/', "\\");
+    let program = |p: Option<&str>| Some(clean(p)).filter(|p| p.ends_with(".exe"));
+    let mut out = vec![];
+    let mut dir = clean(folder);
+    // Never a broad folder like "c:\", which would match everything.
+    if dir.trim_end_matches('\\').len() >= 6 {
+        if is_shared_folder(&dir) {
+            // Downloads or the desktop hold other programs too: only this one is the game.
+            out.extend(program(exe));
+        } else {
+            if !dir.ends_with('\\') {
+                dir.push('\\');
+            }
+            out.push(dir);
+        }
+    }
+    // A program picked in the launch options can be anywhere, like a source port of an old game.
+    if let Some(own) = program(own).filter(|p| !out.iter().any(|o| p.starts_with(o))) {
+        out.push(own);
+    }
+    out
 }
 
 /// Folders people keep all kinds of programs in: a drive, the profile, the desktop, downloads and the start menu.
@@ -544,7 +559,9 @@ fn update_running(app: &AppHandle, now_running: &HashSet<i64>, watches: &[Watch]
     }
     // Launch timeouts
     let mut launching = state.launching.lock().unwrap();
-    let timed_out: Vec<i64> = launching.iter().filter(|(_, t)| now - **t > LAUNCH_TIMEOUT_MS).map(|(id, _)| *id).collect();
+    // GTA VI's first start can set a build up for longer than that.
+    let setting_up = crate::gta::hub_busy().then(|| gta_id(&conn)).flatten();
+    let timed_out: Vec<i64> = launching.iter().filter(|(id, t)| now - **t > LAUNCH_TIMEOUT_MS && Some(**id) != setting_up).map(|(id, _)| *id).collect();
     for id in timed_out {
         launching.remove(&id);
         let name = titles.get(&id).map(|w| w.title.clone()).or_else(|| db::get_game(&conn, id).ok().flatten().map(|g| g.title)).unwrap_or_else(|| "The game".into());
@@ -554,6 +571,18 @@ fn update_running(app: &AppHandle, now_running: &HashSet<i64>, watches: &[Watch]
             "closed",
             Some(format!("{name} went to its launcher but Stellar couldn't see the game so this session isn't tracked")),
         );
+    }
+}
+
+/// GTA VI's id in the Library.
+fn gta_id(conn: &rusqlite::Connection) -> Option<i64> {
+    conn.query_row("SELECT id FROM games WHERE source = 'standalone' AND source_id = ?1", [crate::gta::LIBRARY_ID], |r| r.get(0)).ok()
+}
+
+/// A start that was asked for didn't happen: the button comes back and says why.
+pub(crate) fn start_failed(app: &AppHandle, id: i64, why: &str) {
+    if app.state::<AppState>().launching.lock().unwrap().remove(&id).is_some() {
+        emit(app, id, "failed", Some(why.into()));
     }
 }
 
@@ -623,6 +652,16 @@ mod tests {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         conn.execute_batch("CREATE TABLE sessions (id INTEGER PRIMARY KEY, game_id INTEGER, started_at INTEGER, ended_at INTEGER, duration_sec INTEGER, kind TEXT); CREATE TABLE games (id INTEGER, source TEXT, source_id TEXT);").unwrap();
         conn
+    }
+
+    #[test]
+    fn a_program_of_the_players_own_is_watched_too() {
+        let doom = watched(Some("D:/Steam/Doom"), Some("C:\\GZDoom\\gzdoom.exe"), Some("C:\\GZDoom\\gzdoom.exe"));
+        assert_eq!(doom, ["d:\\steam\\doom\\", "c:\\gzdoom\\gzdoom.exe"]);
+        // One inside the game's folder is covered already, and other files aren't programs.
+        assert_eq!(watched(Some("D:\\Steam\\Doom"), None, Some("D:\\Steam\\Doom\\bin\\x.exe")).len(), 1);
+        assert!(watched(Some("C:\\"), None, Some("C:\\x.lnk")).is_empty());
+        assert_eq!(watched(None, None, Some("C:\\Games\\x.exe")), ["c:\\games\\x.exe"]);
     }
 
     #[test]

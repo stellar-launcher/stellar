@@ -49,8 +49,10 @@ export function Dialog(props: Props) {
     const first = el?.querySelector<HTMLElement>("[data-autofocus]") ?? el?.querySelectorAll<HTMLElement>(FOCUSABLE)[1] ?? el;
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
-      // A dropdown open over it gets the key first.
+      // A dropdown open over it gets the key first, and of two dialogs only the one on top.
       if (document.querySelector(".menu:not(.is-closing)")) return;
+      const all = document.querySelectorAll(".dialog-backdrop:not(.is-closing) > .dialog");
+      if (all.length && all[all.length - 1] !== el) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         close.current();
@@ -76,6 +78,17 @@ export function Dialog(props: Props) {
     };
   }, [open]);
 
+  // Enter in a text field presses the main button, like a form.
+  const onEnter = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const t = e.target;
+    if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || !(t instanceof HTMLInputElement)) return;
+    if (!["text", "number", "url"].includes(t.type) || t.getAttribute("role") === "combobox") return;
+    const main = ref.current?.querySelector<HTMLButtonElement>(".dialog__footer .btn--primary:not(:disabled)");
+    if (!main) return;
+    e.preventDefault();
+    main.click();
+  };
+
   if (!open && !mounted) return null;
   return createPortal(
     <div className={`dialog-backdrop ${open ? "" : "is-closing"}`} onMouseDown={(e) => open && e.target === e.currentTarget && onClose()}>
@@ -87,6 +100,7 @@ export function Dialog(props: Props) {
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
+        onKeyDown={onEnter}
       >
         {hero}
         <div className="dialog__header">

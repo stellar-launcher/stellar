@@ -248,6 +248,10 @@
   margin-inline: calc(var(--s-10) * -1 + var(--s-3));
   width: auto;
 }
+/* The banner is wider than the page; its title still starts where the page does. */
+.page--detail > article > .hero .hero__content {
+  left: calc(var(--s-10) - var(--s-3));
+}
 .hero {
   position: relative;
   border-radius: var(--radius-lg);
@@ -423,6 +427,9 @@
 }
 .detail-fact:first-child {
   border-left: 0;
+}
+.detail-fact:last-child {
+  padding-right: 0;
 }
 .detail-fact__label {
   color: var(--text-2);
@@ -762,7 +769,7 @@
   padding: 12px var(--s-5);
   background: var(--surface-1);
   /* Its corners round off along with a fold under it closing. */
-  transition: border-radius 380ms var(--ease-in-out), padding 380ms var(--ease-in-out);
+  transition: border-radius 300ms var(--ease-out), padding 300ms var(--ease-out);
 }
 /* Rows that follow each other join into one rounded card. */
 /* A fold between rows counts as part of the same card (motion.css, .fold). */
@@ -1091,9 +1098,12 @@ select.input:hover {
   touch-action: none;
   user-select: none;
   transition:
-    transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
     background-color 150ms ease,
     box-shadow 200ms ease;
+}
+/* The others make way only while one is held; dropped, they're already where they belong. */
+.nav-editor__row[data-moving]:not([data-dragging]) {
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .nav-editor__row:hover {
   background: var(--surface-3);
@@ -1202,28 +1212,30 @@ select.input:hover {
   transition: background-color var(--dur-fast) ease;
 }
 .faq__item:hover,
-.faq__item[open] {
+.faq__item[data-open] {
   background: var(--surface-2);
 }
-.faq__item summary {
+.faq__q {
   display: flex;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
   padding: 16px var(--s-5);
   cursor: pointer;
   font-weight: 500;
-  list-style: none;
 }
-.faq__item summary::-webkit-details-marker {
-  display: none;
-}
-.faq__item summary svg {
+.faq__q svg {
   flex: none;
   color: var(--text-3);
   transition: transform var(--dur-med) var(--ease-out);
 }
-.faq__item[open] summary svg {
+.faq__item[data-open] .faq__q svg {
   transform: rotate(180deg);
 }
 .faq__item p {
@@ -1232,12 +1244,6 @@ select.input:hover {
   color: var(--text-2);
   line-height: 1.6;
   max-width: 70ch;
-  animation: faq-in var(--dur-med) var(--ease-out);
-}
-@keyframes faq-in {
-  from {
-    opacity: 0;
-  }
 }
 .help-info {
   padding: var(--s-5);
@@ -2917,7 +2923,7 @@ select.input:hover {
 /* The notifications panel turns to glass over the artwork. */
 [data-cinematic="on"] .notifs {
   top: calc(var(--titlebar-h) + 22px);
-  background: rgba(14, 14, 14, 0.62);
+  --glass: rgba(14, 14, 14, 0.62);
 }
 [data-cinematic="on"] .notifs .notif[data-unread],
 [data-cinematic="on"] .notifs .notif:hover {
@@ -2942,6 +2948,18 @@ select.input:hover {
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(16, 16, 16, 0.75);
   backdrop-filter: blur(20px);
+}
+
+/* Light theme: the same glass in white, or its dark text would sit on black. */
+[data-theme="light"][data-cinematic="on"] :is(.menu, .dialog, .toast, .tip, .now-playing, .gs-pill) {
+  border-color: rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.86);
+}
+[data-theme="light"][data-cinematic="on"] .notifs {
+  --glass: rgba(255, 255, 255, 0.86);
+}
+[data-theme="light"][data-cinematic="on"] .notifs :is(.notif[data-unread], .notif:hover) {
+  background: rgba(0, 0, 0, 0.05);
 }
 
 /* Island artwork sits over the map-type placeholder and fades in once it has loaded. */
@@ -3609,4 +3627,32 @@ select.input:hover {
 /* Under a game's recent sessions: the rest of them, one click away */
 .sessions-more {
   margin-top: var(--s-2);
+}
+
+/* Trailers and screenshots before they're here, at the viewer's own size. */
+.skel-media {
+  display: grid;
+  gap: 12px;
+}
+.skel-media__stage {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+}
+.skel-media__strip {
+  height: 72px;
+  border-radius: var(--radius-md);
+}
+/* A day and a time side by side. */
+.when {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 76px;
+  gap: 8px;
+}
+
+/* Light Cinematic: what lies on the artwork keeps the dark look (tokens.css), its accent included. */
+[data-theme="light"][data-cinematic="on"] .ghero:not(.ghero--compact) ~ :is(.glaunch, .ghealth),
+[data-theme="light"][data-cinematic="on"] .page:has(.featured) > .store-top {
+  --accent: var(--accent-on-art);
+  --accent-contrast: var(--accent-on-art-contrast);
+  color: var(--text);
 }

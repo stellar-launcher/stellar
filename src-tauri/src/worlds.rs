@@ -143,9 +143,10 @@ pub(crate) fn pick_island_art(meta: &Value) -> Option<Value> {
 
 // FN Api's single lookup is limited to one request per 10 seconds, so use its bulk mirror, kept 6 hours.
 const MIRROR_TTL_MS: i64 = 6 * 60 * 60 * 1000;
-static MIRROR: Lazy<tokio::sync::Mutex<(i64, HashMap<String, Value>)>> = Lazy::new(|| tokio::sync::Mutex::new((0, HashMap::new())));
+type Islands = std::sync::Arc<HashMap<String, Value>>;
+static MIRROR: Lazy<tokio::sync::Mutex<(i64, Islands)>> = Lazy::new(Default::default);
 
-async fn mirror(app: &AppHandle) -> HashMap<String, Value> {
+async fn mirror(app: &AppHandle) -> Islands {
     let mut m = MIRROR.lock().await; // one download at a time; others wait for it
     if now_ms() - m.0 < MIRROR_TTL_MS {
         return m.1.clone();
@@ -179,7 +180,7 @@ async fn mirror(app: &AppHandle) -> HashMap<String, Value> {
                     }),
                 );
             }
-            *m = (now_ms(), map);
+            *m = (now_ms(), map.into());
         }
         // Couldn't refresh: keep what we had, and try again in 10 minutes.
         None => m.0 = now_ms() - MIRROR_TTL_MS + 10 * 60 * 1000,
@@ -365,7 +366,7 @@ pub async fn fortnite_islands(app: AppHandle, cursor: Option<String>) -> AppResu
     let (mut modes, rest): (Vec<Value>, Vec<Value>) = islands.into_iter().partition(|v| v.get("creator").and_then(|c| c.as_str()) == Some("epic"));
     if !modes.is_empty() {
         // Epic's modes get their own artwork and a live player count (the last 10 minutes).
-        let mirror = if crate::store::ensure_enabled(&app).is_ok() { mirror(&app).await } else { HashMap::new() };
+        let mirror = if crate::store::ensure_enabled(&app).is_ok() { mirror(&app).await } else { Islands::default() };
         for m in modes.iter_mut() {
             let code = m["code"].as_str().unwrap_or_default().to_string();
             if let Some(x) = mirror.get(&code) {

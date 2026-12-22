@@ -1,5 +1,5 @@
 // Recommended build settings: a step from 0 (lightest) to 4, by graphics memory, class and RAM.
-import type { GtaHub, GtaSettings } from "@/types";
+import type { GtaHub, GtaProfileLine, GtaProfileShared, GtaSettings } from "@/types";
 
 export interface Pc {
   /** The GPU games run on: maker, name and memory, plus the PC's RAM, in MB. */
@@ -152,13 +152,14 @@ export const STEP_NAMES = ["Smoothest", "Smoother", "Balanced", "Sharper", "Shar
 /** About how much of the card's own memory each step wants, in GB. */
 export const STEP_VRAM_GB = [0, 5.5, 9, 11, 15] as const;
 
-/** Whether a step would ask for more graphics memory than the card has, and why in words. */
-export function stepBlocked(pc: Pc, step: number): string | null {
-  if (!pc.vramMb) return null;
+/** What can go wrong when a step wants more than this PC has. Only ever a note: every step can be picked. */
+export function stepNote(pc: Pc, step: number): string | null {
   const need = STEP_VRAM_GB[step] ?? 0;
-  const have = pc.vramMb / 1024;
-  if (need <= have + 0.25) return null;
-  return `Needs about ${need} GB of graphics memory and your card has ${Math.round(have)} GB`;
+  const have = (pc.vramMb ?? 0) / 1024;
+  if (pc.vramMb && need > have + 0.25) return `Wants about ${need} GB of graphics memory and your card has ${Math.round(have)} GB so it can stutter or crash`;
+  const ram = pc.ramMb ? Math.round(pc.ramMb / 1024) : null;
+  if (step >= 3 && ram !== null && ram < 24) return `Wants 24 GB of memory and this PC has ${ram} GB so it can stutter or crash`;
+  return null;
 }
 
 export interface ChangeRow {
@@ -182,6 +183,18 @@ const BUILD_LABELS: Record<string, [string, (v: string | null | undefined) => st
   DARNER_REFLEX: ["Reflex", (v) => (v ? (v === "boost" ? "On and boost" : "On") : "Off")],
   DARNER_TEXTURE_QUALITY: ["Texture quality", (v) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : "Full")],
 };
+
+/** The hub's game settings that are set, in words; the ones left to the build aren't in it. */
+export function sharedRows(s: GtaProfileShared): GtaProfileLine[] {
+  return [
+    { key: "resolution", label: "Resolution", value: s.resolution && size(s.resolution) },
+    { key: "upscale", label: "Upscaling", value: s.upscale && upscaleName(s.upscale) },
+    { key: "frameRate", label: "Frame rate cap", value: s.frameRate && `${s.frameRate} fps` },
+    { key: "frameGen", label: "Frame generation", value: s.frameGen && (s.frameGen === "off" ? "Off" : s.frameGen) },
+    { key: "windowMode", label: "Window", value: s.windowMode && WINDOW_NAMES[s.windowMode] },
+    { key: "console", label: "Console profile", value: CONSOLE_NAMES[s.console] ?? "" },
+  ].filter((r) => r.value);
+}
 
 /** A build setting's value the way people read it: "13.5 GB", "On", "Game default". */
 export function buildValueLabel(key: string, value: string | null | undefined) {

@@ -42,7 +42,6 @@
 /* What follows the banner sits above it, so its picture and shade never cover the Play bar while it moves. */
 .ghero ~ .glaunch,
 .ghero ~ .ghealth,
-.ghero ~ .grecfold,
 .ghero ~ .ghub__tabbar,
 .ghero ~ .ghub__body {
   position: relative;
@@ -366,6 +365,15 @@
 .gfacts .detail-fact:last-child {
   padding-right: 0;
 }
+.gfacts,
+.gfacts .detail-fact {
+  min-width: 0;
+}
+.gfacts .detail-fact__value {
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .gfact {
   border: 0;
   background: none;
@@ -688,7 +696,7 @@
 .ghub__tabbar .page-tabs {
   flex: 1;
   min-width: 0;
-  margin: 0;
+  margin: 0 0 0 -14px;
   border: 0;
 }
 .gstack,
@@ -1022,6 +1030,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A long name gives way with dots, so what's beside it always stays in view. */
+.litem__name,
+.grow__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.litem__title > :not(.litem__name),
+.grow__title > :not(.grow__name) {
+  flex: none;
+}
 .litem__note {
   font-size: var(--text-xs);
   font-weight: 500;
@@ -1203,9 +1222,6 @@
 .grow__prog {
   grid-area: prog;
   padding-left: 62px;
-}
-.grow__prog:empty {
-  display: none;
 }
 @media (max-width: 1000px) {
   .grow {
@@ -1756,6 +1772,25 @@
   color: var(--text);
   font-weight: 600;
 }
+/* Straight under the profiles it's about. */
+.grec-dlg__note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: calc(-1 * var(--s-3)) 0 calc(-1 * var(--s-2));
+  min-height: 1.5em;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.grec-dlg__note[data-on] {
+  opacity: 1;
+}
+.grec-dlg__note svg {
+  flex: none;
+  color: #f2c744;
+}
 .grec-dlg .segmented {
   align-self: stretch;
   display: flex;
@@ -1819,12 +1854,13 @@
 }
 
 /* ---------------------------------------------------------------- recommended settings line under the checks */
-/* Straight under the health line at the same height, so hiding it brings the tabs up by one line */
+/* The Play page's first line; its space goes along with it when it's hidden. */
 .grecline {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 36px;
+  margin: -8px 0 var(--s-5);
 }
 .grecline__mark {
   flex: none;
@@ -1894,14 +1930,87 @@
   outline-offset: 2px;
   border-radius: 6px;
 }
-.gbuildset,
-.gbuildset__body {
+.gbuildset {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
 }
-.gbuildset__body > .segmented {
-  align-self: flex-start;
+/* One card stands still while what's in it changes. */
+.gbuildset__tabs {
+  padding-bottom: var(--s-4);
+}
+.gbuildset__card.card {
+  padding: var(--s-1) 0;
+  overflow: hidden;
+}
+.gbuildset__card .gform {
+  padding: var(--s-5);
+}
+/* Everything else a build can be set to: one quiet line that opens in place. */
+.gall__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gall__title {
+  font-weight: 600;
+}
+.gall__n {
+  flex: 1;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.gall__head svg {
+  flex: none;
+  color: var(--text-3);
+  transition:
+    transform var(--dur-med) var(--ease-out),
+    color var(--dur-fast) ease;
+}
+.gall__head:hover svg {
+  color: var(--text);
+}
+.gall[data-open] .gall__head svg {
+  transform: rotate(180deg);
+}
+.gall__head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.gall__head--none {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+.gall__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gall__body {
+  padding-top: var(--s-2);
+}
+.gall__search {
+  max-width: 340px;
+}
+.gall__note.gnote {
+  margin: 0;
+  padding: var(--s-4) var(--s-5) var(--s-2);
+}
+.gall__more {
+  display: flex;
+  margin: var(--s-2) auto var(--s-4);
 }
 .gchip-build {
   display: inline-flex;
@@ -2122,8 +2231,8 @@
   overflow: hidden;
 }
 .glogbox .glog {
-  -webkit-mask-image: linear-gradient(transparent, #000 56px);
-  mask-image: linear-gradient(transparent, #000 56px);
+  -webkit-mask-image: linear-gradient(transparent, #000 20px);
+  mask-image: linear-gradient(transparent, #000 20px);
 }
 .glog__latest {
   position: absolute;
@@ -2387,12 +2496,12 @@
   font-variant-numeric: tabular-nums;
   animation: fade-in 200ms ease;
 }
-.grow__prog.gdetail {
-  margin-top: 4px;
-}
-.gdetail--page {
+.gdetail {
   display: block;
-  margin-top: var(--s-3);
+  padding-top: 4px;
+}
+.gdetail--page .gdetail {
+  padding-top: var(--s-3);
   font-size: var(--text-sm);
 }
 
@@ -2416,6 +2525,12 @@
 
 /* ---------------------------------------------------------------- saves */
 /* The save in use: a light green wash and a green check where "Use this" would be. */
+/* How far the story is stands out from the rest of the line. */
+.gsave__story {
+  margin-right: 10px;
+  color: var(--story);
+  font-weight: 600;
+}
 .gsave[data-on] {
   background: color-mix(in srgb, var(--ok) 7%, transparent);
 }
@@ -3915,4 +4030,566 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* ---------------------------------------------------------------- story progress and the mission guide */
+/* The story has a colour of its own, the pink of the game's evening sky: how far you are reads at a glance. */
+:root {
+  --story: #ff8fb8;
+}
+[data-theme="light"] {
+  --story: #c22a68;
+}
+.gstory-c.gstory-c {
+  color: var(--story);
+}
+.gstory {
+  position: relative;
+  overflow: hidden;
+}
+.gstory__main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-5);
+  width: 50%;
+  min-width: min(340px, 100%);
+}
+/* The chapter's picture, melting slowly into the card on its left. */
+.gstory__pic {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 66%;
+  -webkit-mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.03) 14%, rgb(0 0 0 / 0.13) 28%, rgb(0 0 0 / 0.35) 42%, rgb(0 0 0 / 0.65) 56%, rgb(0 0 0 / 0.9) 70%, #000 84%);
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.03) 14%, rgb(0 0 0 / 0.13) 28%, rgb(0 0 0 / 0.35) 42%, rgb(0 0 0 / 0.65) 56%, rgb(0 0 0 / 0.9) 70%, #000 84%);
+}
+.gstory__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gstory__top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.gstory__n {
+  color: var(--story);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gstory__where {
+  font-weight: 600;
+}
+/* A bar for every chapter, as long as the chapter is. */
+.gstory__bar {
+  display: grid;
+  grid-template-columns: 26fr 14fr 28fr 25fr 8fr;
+  gap: 4px;
+  width: 100%;
+}
+.gstory__bar > span {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.gstory__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--story);
+  transition: width 420ms var(--ease-out);
+}
+.gguide {
+  max-width: 1280px;
+  margin-inline: auto;
+  gap: var(--s-10);
+}
+.gguide > .hub-back {
+  margin-bottom: calc(var(--s-5) * -1);
+}
+/* The banner lies on artwork, so its words stay light in every theme. */
+.gguide__hero {
+  --text: #f5f5f5;
+  --story: #ff9cc1;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 380px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: #1a1218;
+  color: var(--text);
+}
+.gguide__hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+}
+.gguide__hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(8 5 10 / 0) 25%, rgb(8 5 10 / 0.3) 48%, rgb(8 5 10 / 0.72) 74%, rgb(8 5 10 / 0.9) 100%);
+}
+.gguide__intro {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  width: 100%;
+  padding: var(--s-6) var(--s-8) var(--s-8);
+}
+.gguide__line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-6);
+}
+.gguide__h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.gguide__where {
+  margin: 8px 0 0;
+  font-weight: 500;
+}
+.gguide__line > .gstory__n {
+  font-size: calc(4rem * var(--font-scale, 1));
+  line-height: 0.85;
+}
+.gguide__hero .gstory__bar > span {
+  background: rgb(255 255 255 / 0.24);
+}
+.gguide .gsec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin: 0;
+}
+.gguide .gsec__head {
+  align-items: center;
+  margin: 0;
+}
+.gguide .gsec__head .section-title {
+  margin: 0;
+}
+.gguide__next.card {
+  position: relative;
+  display: flex;
+  /* From the top, so the name stays where it is whichever mission is picked. */
+  align-items: flex-start;
+  min-height: 296px;
+  padding: 0;
+  overflow: hidden;
+}
+.gguide__side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  flex: 0 1 52%;
+  min-width: 0;
+  padding: var(--s-8);
+}
+.gguide__say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.gguide__pics {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 70%;
+  -webkit-mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.03) 14%, rgb(0 0 0 / 0.13) 28%, rgb(0 0 0 / 0.35) 42%, rgb(0 0 0 / 0.65) 56%, rgb(0 0 0 / 0.9) 70%, #000 84%);
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.03) 14%, rgb(0 0 0 / 0.13) 28%, rgb(0 0 0 / 0.35) 42%, rgb(0 0 0 / 0.65) 56%, rgb(0 0 0 / 0.9) 70%, #000 84%);
+}
+.gguide__pics > span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+.gguide__pics > span[data-on] {
+  opacity: 1;
+}
+.gguide__pics img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gguide__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.gguide__goal {
+  margin: 0;
+  color: var(--text-2);
+}
+.gguide__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.gguide__facts > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--s-3);
+}
+.gguide__facts dt {
+  color: var(--text-3);
+}
+.gguide__facts dd {
+  margin: 0;
+}
+.gguide__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+/* The chapters as pictures; the chosen one is in full light. */
+.gguide__chapters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.gguide__chapter {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: #17131a;
+  color: #f5f5f5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+.gguide__chapter:active {
+  transform: scale(0.98);
+}
+.gguide__chapter > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gguide__chapter::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgb(8 5 10 / 0.5);
+  transition: opacity 220ms ease;
+}
+.gguide__chapter::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgb(8 5 10 / 0) 30%, rgb(8 5 10 / 0.72) 78%, rgb(8 5 10 / 0.88));
+  box-shadow: inset 0 0 0 2px transparent;
+  transition: box-shadow 220ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gguide__chapter:hover::before {
+    opacity: 0.4;
+  }
+}
+.gguide__chapter[aria-pressed="true"]::before {
+  opacity: 0;
+}
+.gguide__chapter[aria-pressed="true"]::after {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.gguide__chapter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.gguide__cname {
+  position: absolute;
+  z-index: 2;
+  inset: auto 14px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-weight: 600;
+}
+.gguide__cname svg {
+  color: #5fd3a0;
+}
+.gguide__here {
+  color: #ff9cc1;
+  font-size: var(--text-sm);
+}
+.gguide__missions.card {
+  container-type: inline-size;
+  padding: 8px 0;
+  overflow: hidden;
+}
+.gguide__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.gguide__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gguide__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* A little in from the edges, so its rounded hover stands free; the name stays in line with the rest. */
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  min-height: 46px;
+  padding: 0 calc(var(--s-5) - 8px);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.gguide__head:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.gguide__head > svg {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-med) var(--ease-out);
+}
+.gguide__row[data-open] > .gguide__head > svg {
+  transform: rotate(180deg);
+}
+.gguide__head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.gguide__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  color: var(--ok);
+}
+.gguide__name {
+  flex: 1;
+  min-width: 0;
+}
+.gguide__row:is([data-state="done"], [data-state="later"]) .gguide__name {
+  color: var(--text-2);
+}
+.gguide__row:is([data-state="last"], [data-state="next"]) .gguide__name {
+  font-weight: 600;
+}
+/* A mission is tall, so it opens on a softer curve, and closing it doesn't empty it first. */
+.gguide__row > .fold {
+  transition: grid-template-rows 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.gguide__row > .fold[data-open] {
+  transition: grid-template-rows 360ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.gguide__row > .fold > .fold__in,
+.gguide__row > .fold[data-open] > .fold__in {
+  transition: opacity 240ms ease;
+}
+/* Under the name, in line with it. */
+.gguide__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: 4px var(--s-5) var(--s-5) calc(var(--s-5) + 28px);
+}
+.gguide__thumb {
+  aspect-ratio: 3 / 1;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+}
+.gguide__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+/* The missions still kept quiet, in line with the names above. */
+.gguide__left {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 46px;
+  padding: 0 var(--s-5) 0 calc(var(--s-5) + 28px);
+  color: var(--text-3);
+}
+@container (max-width: 860px) {
+  .gguide__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------- setting profiles and their codes */
+.gprof {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 4px 0 var(--s-3);
+}
+.gprof > .gnote {
+  margin: 0;
+}
+.gprof__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+}
+.gprof__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.gprof__list {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gprof__none {
+  grid-column: 1 / -1;
+}
+.gprof__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gprof__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  /* The menu's own room sits in the card's edge, so its dots line up with Share below. */
+  margin: -4px -8px 0 0;
+}
+.gprof__name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.gprof__what,
+.gprof__from {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.gprof__from {
+  color: var(--text-3);
+}
+.gprof__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 32px;
+  margin: auto -12px 0 0;
+  padding-top: var(--s-3);
+}
+.gprof__on {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.gprof__field {
+  width: 100%;
+}
+.gprof__code {
+  display: flex;
+  gap: 8px;
+}
+.gprof__code .input {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.gprof__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gprof__notes:empty {
+  display: none;
+}
+.gprof__notes > .gnote {
+  margin: 0;
+}
+.gprof__bad {
+  margin: 0;
+  color: var(--warn);
+  font-size: var(--text-sm);
+}
+.gprof__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+.gprof__lines > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-5);
+}
+.gprof__lines dt {
+  color: var(--text-2);
+}
+.gprof__lines dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.gprof__more {
+  align-self: flex-start;
+  margin: -4px 0 0 -12px;
 }

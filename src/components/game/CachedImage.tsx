@@ -9,6 +9,13 @@ const resolved = new Map<string, string>();
 const shown = new Set<string>();
 const keyOf = (kind: string, thumb: number, url: string) => `${kind}${thumb || ""}:${url}`;
 
+/** How long after each failed download the next try comes. */
+const RETRY_MS = [1500, 4000, 10_000, 30_000, 60_000, 300_000];
+
+let onTheWay = 0;
+/** Pictures asked for that haven't come yet. */
+export const picturesOnTheWay = () => onTheWay;
+
 /** Asks the Rust core for a picture's local file, once per picture however often it's shown. */
 function fetchFile(kind: "image" | "logo", thumb: number, url: string): Promise<string | null> {
   const key = keyOf(kind, thumb, url);
@@ -16,6 +23,8 @@ function fetchFile(kind: "image" | "logo", thumb: number, url: string): Promise<
   if (!p) {
     p = (kind === "logo" ? api.cacheLogo(url) : thumb ? api.cacheThumb(url, thumb) : api.cacheImage(url)).catch(() => null);
     memo.set(key, p);
+    onTheWay++;
+    void p.then(() => onTheWay--);
   }
   return p;
 }
@@ -24,12 +33,23 @@ function fetchFile(kind: "image" | "logo", thumb: number, url: string): Promise<
 export function preloadImage(url: string, thumb = 0) {
   if (!isDesktop || !useSettings.getState().s.fetchArtwork || resolved.has(keyOf("image", thumb, url))) return;
   void fetchFile("image", thumb, url).then((path) => {
-    if (!path) return;
+    if (!path) return void memo.delete(keyOf("image", thumb, url));
     const src = fileSrc(path);
     resolved.set(keyOf("image", thumb, url), src);
     const img = new Image();
     img.src = src;
     img.decode().then(() => shown.add(src), () => {});
+  });
+}
+
+/** The same for a game's logo, so what stands above it doesn't move when it's picked. */
+export function preloadLogo(url: string) {
+  if (!isDesktop || !useSettings.getState().s.fetchArtwork || resolved.has(keyOf("logo", 0, url))) return;
+  void fetchFile("logo", 0, url).then((path) => {
+    if (!path) return void memo.delete(keyOf("logo", 0, url));
+    const src = fileSrc(path);
+    resolved.set(keyOf("logo", 0, url), src);
+    new Image().src = src;
   });
 }
 
@@ -66,8 +86,9 @@ export function useCachedImage(url: string | null | undefined, kind: "image" | "
       memo.delete(key);
       if (!alive) return;
       if (known) return;
-      if (attempt < 3) retry = window.setTimeout(() => alive && setAttempt((a) => a + 1), 4000 * (attempt + 1));
-      else setSrc(null);
+      // After a few tries its place shows the title, but it keeps trying: the connection may only be slow to come up.
+      if (attempt >= 2) setSrc(null);
+      if (attempt < RETRY_MS.length) retry = window.setTimeout(() => alive && setAttempt((a) => a + 1), RETRY_MS[attempt]);
     });
     return () => {
       alive = false;

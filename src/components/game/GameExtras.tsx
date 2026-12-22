@@ -1,3 +1,4 @@
+import { Fold } from "@/components/ui/Fold";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DiscordLogo, FacebookLogo, InstagramLogo, RedditLogo, Star, StarHalf, TiktokLogo, TwitchLogo, XLogo, YoutubeLogo, type Icon, ExternalLink } from "@/components/icons";
@@ -41,7 +42,12 @@ export function Stars({ value, size = 18 }: { value: number; size?: number }) {
 
 /** The critic score, shown as stars: Metacritic's 0-100 score divided by 20. */
 export function RatingLine({ extras }: { extras?: Extras }) {
-  if (!extras?.metacritic) return null;
+  // It arrives a moment after the page, so it opens its line instead of pushing the logo up at once.
+  return <Fold open={!!extras?.metacritic}>{extras?.metacritic ? <Score metacritic={extras.metacritic} /> : null}</Fold>;
+}
+
+function Score({ metacritic }: { metacritic: number }) {
+  const extras = { metacritic };
   const stars = Math.round((extras.metacritic / 20) * 10) / 10;
   return (
     <div className="rating-line" data-tip={`Metacritic score ${extras.metacritic}/100`}>

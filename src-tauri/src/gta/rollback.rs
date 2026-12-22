@@ -72,14 +72,27 @@ pub fn swap_files(files: &[String], store: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// Keeps a copy of a single-file build's file before an update replaces it.
+/// Keeps a copy of a single-file build's file before an update replaces it. It waits beside the one kept until now:
+/// `settle` puts it in place once the update worked, so a failed one never costs the earlier version.
 pub(crate) fn keep_file(live: &Path, store: &Path) -> Option<u64> {
     if !live.is_file() {
         return None;
     }
+    let waiting = waiting(store);
+    let _ = std::fs::remove_dir_all(&waiting);
+    std::fs::create_dir_all(&waiting).ok()?;
+    std::fs::copy(live, waiting.join(live.file_name()?)).ok()
+}
+
+fn waiting(store: &Path) -> PathBuf {
+    let mut name = store.file_name().unwrap_or_default().to_os_string();
+    name.push(".waiting");
+    store.with_file_name(name)
+}
+
+pub(crate) fn settle(store: &Path) -> bool {
     let _ = std::fs::remove_dir_all(store);
-    std::fs::create_dir_all(store).ok()?;
-    std::fs::copy(live, store.join(live.file_name()?)).ok()
+    std::fs::rename(waiting(store), store).is_ok()
 }
 
 /// Removes the kept version from disk.
@@ -242,7 +255,12 @@ mod tests {
         let live = d.join("game").join("build.exe");
         let store = d.join("previous").join("x");
         write(&live, "v1");
+        write(&store.join("build.exe"), "v0");
         assert_eq!(keep_file(&live, &store), Some(2));
+        // The update hasn't worked yet, so the version kept until now is still there.
+        assert_eq!(std::fs::read_to_string(store.join("build.exe")).unwrap(), "v0");
+        assert!(settle(&store));
+        assert_eq!(std::fs::read_to_string(store.join("build.exe")).unwrap(), "v1");
         write(&live, "v2");
         swap_files(&[live.to_string_lossy().into_owned()], &store).unwrap();
         assert_eq!(std::fs::read_to_string(&live).unwrap(), "v1");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dialog } from "@/components/ui/Dialog";
+import { Dialog, useFresh } from "@/components/ui/Dialog";
 import { IconButton } from "@/components/ui/Controls";
 import { X } from "@/components/icons";
 import { ALL_PLATFORMS, DEFAULT_FILTERS, type LibraryFilters, type SavedView, type SortKey } from "@/stores/settings";
@@ -25,6 +25,11 @@ export function FilterDialog({ open, onClose, sort, filters, genres, onApply, on
   const [s, setS] = useState(sort);
   const [f, setF] = useState(filters);
   const [viewName, setViewName] = useState("");
+  useFresh(open, () => {
+    setS(sort);
+    setF(filters);
+    setViewName("");
+  });
 
   const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const apply = () => {

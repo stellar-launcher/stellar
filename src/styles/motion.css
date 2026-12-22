@@ -81,6 +81,14 @@
   }
 }
 
+/* ============ Opening Stellar: the page waits for its pictures, then fades in as one piece (utils/opening.ts) ============ */
+html[data-opening="wait"] #main {
+  opacity: 0;
+}
+html[data-opening="show"] #main {
+  animation: vt-fade-in 260ms ease-out both;
+}
+
 /* ============ Pages: the leaving page is a picture, the arriving one live (PageRoutes, App.tsx) ============ */
 html[data-vt="page"]::view-transition-old(root),
 html[data-vt="tab"]::view-transition-old(root) {
@@ -228,14 +236,25 @@ img[data-fade]:not([data-loaded]) {
 }
 
 /* The inbox unfolds down from the bell, opening from its top edge as it fades; it closes with a quick fade. */
+@property --folded {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
 .notifs {
-  animation:
-    notifs-in 200ms ease-out,
-    notifs-unfold 280ms cubic-bezier(0.23, 1, 0.32, 1);
+  animation: notifs-unfold 280ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .notifs.is-closing {
-  animation: notifs-out 140ms ease forwards;
   pointer-events: none;
+}
+/* Each layer fades by itself: a fading parent would switch the glass blur off until it's done. */
+.notifs::before,
+.notifs__in {
+  animation: notifs-in 200ms ease-out;
+}
+.notifs.is-closing::before,
+.notifs.is-closing .notifs__in {
+  animation: notifs-out 140ms ease forwards;
 }
 @keyframes notifs-out {
   to {
@@ -249,10 +268,7 @@ img[data-fade]:not([data-loaded]) {
 }
 @keyframes notifs-unfold {
   from {
-    clip-path: inset(0 0 72% 0 round 18px);
-  }
-  to {
-    clip-path: inset(0 0 0 0 round 18px);
+    --folded: 72%;
   }
 }
 
@@ -413,24 +429,75 @@ html[data-vt="library"]::view-transition-new(lib-body) {
   animation: none;
 }
 
-/* ============ Folds (Fold.tsx): height grows from nothing, contents fade in once there's room ============ */
+/* ============ Swap.tsx: a view hands over to the next in place ============ */
+.swap {
+  position: relative;
+}
+.swap__out {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  animation: menu-out 110ms ease-out forwards;
+}
+.swap__in {
+  animation: swap-in 240ms var(--ease-out) 30ms both;
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* Between tabs the views travel the way you went (--way is 1 or -1), one after the other so no two texts lie on each other. */
+.swap[data-way] > .swap__out {
+  animation: swap-leave 90ms ease-out forwards;
+}
+.swap[data-way] > .swap__in {
+  animation: swap-come 280ms var(--ease-out) 60ms both;
+}
+@keyframes swap-leave {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--way) * -12px));
+  }
+}
+@keyframes swap-come {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--way) * 16px));
+  }
+}
+[data-motion="reduced"] .swap > .swap__in {
+  animation: vt-fade-in 120ms ease-out both;
+}
+
+/* ============ Folds (Fold.tsx): height grows from nothing and what's in it fades along ============ */
+/* Quick to answer and soft at the end; an in-and-out curve threw most of the way into a few frames. */
+/* The outside does the clipping: a row of less than 1fr only fills that share of itself, so clipped inside, what's
+   opening showed far too little and left a hole under it. */
 .fold {
   display: grid;
+  overflow: clip;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 380ms var(--ease-in-out);
+  transition: grid-template-rows 240ms var(--ease-out);
 }
 .fold[data-open] {
   grid-template-rows: 1fr;
+  transition: grid-template-rows 340ms var(--ease-drawer);
 }
 .fold__in {
   min-height: 0;
-  overflow: hidden;
   opacity: 0;
-  transition: opacity 160ms ease;
+  transition: opacity 180ms ease;
+}
+/* The cross at a line's end reaches a little past it, so only the height is clipped there. */
+.fold:has(> .fold__in > .grecline) {
+  overflow-x: visible;
+  overflow-y: clip;
 }
 .fold[data-open] > .fold__in {
   opacity: 1;
-  transition: opacity 260ms ease 140ms;
+  transition: opacity 200ms ease;
 }
 
 /* The fading copy of something that left a list (utils/listMoves) stays still. */

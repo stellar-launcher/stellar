@@ -32,9 +32,11 @@ export function useTabIndicator(group: string) {
       lastSpot.set(group, to);
     } else nav.style.setProperty("--ti-w", "0px");
     // An observer's first report isn't a size change, and acting on it would cut the glide short.
-    let started = false;
-    const ro = new ResizeObserver(() => {
-      if (!started) return void (started = true);
+    const seen = new WeakSet<Element>();
+    const ro = new ResizeObserver((list) => {
+      const changed = list.filter((e) => seen.has(e.target)).length;
+      list.forEach((e) => seen.add(e.target));
+      if (!changed) return;
       const m = measure();
       if (!m) return;
       nav.dataset.tiInstant = "";
@@ -44,6 +46,8 @@ export function useTabIndicator(group: string) {
       delete nav.dataset.tiInstant;
     });
     ro.observe(nav);
+    // A count that arrives later makes its tab wider, which the bar itself doesn't notice.
+    nav.querySelectorAll("a").forEach((a) => ro.observe(a));
     return () => ro.disconnect();
   }, [pathname, group]);
   return ref;

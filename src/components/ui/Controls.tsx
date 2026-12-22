@@ -278,9 +278,9 @@ export function Dial({
             setText(now === null ? "" : String(now));
             requestAnimationFrame(() => e.target.select());
           }}
-          onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ""))}
+          onChange={(e) => setText(e.target.value.replace(min < 0 ? /(?!^-)[^\d]/g : /[^\d]/g, ""))}
           onBlur={() => {
-            if (text !== null) commit(text === "" ? null : Math.min(max, Math.max(min, Number(text))));
+            if (text !== null) commit(text === "" || text === "-" ? null : Math.min(max, Math.max(min, Number(text))));
             setText(null);
           }}
           onKeyDown={(e) => {

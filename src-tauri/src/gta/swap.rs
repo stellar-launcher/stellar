@@ -131,6 +131,11 @@ pub(super) fn exchange(target: &Path, old: &Path, next: &Path, keep: &[String]) 
         return Err(AppError::msg(format!("Something in it is still open so close the game and its windows and try again ({e})")));
     }
     if let Err(e) = carry(old, next, keep).and_then(|_| std::fs::rename(next, target)) {
+        // Something made a folder there in between: out of the way, or the old version couldn't come back.
+        if let Some(stray) = beside(target, "trash").filter(|_| target.exists()) {
+            let _ = std::fs::remove_dir_all(&stray);
+            let _ = std::fs::rename(target, stray);
+        }
         if give_back(old, next, keep) && std::fs::rename(old, target).is_ok() {
             let _ = std::fs::remove_file(&note);
             return Err(AppError::msg(format!("Couldn't put the other version in place so nothing changed ({e})")));

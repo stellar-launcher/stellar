@@ -1,14 +1,15 @@
 // Player-made worlds: Fortnite islands and Roblox experiences, from the platforms' own public data.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useNavigate, useNavigationType, useParams } from "react-router-dom";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowSquareOut, ChartLineUp, Confetti, Copy, Crosshair, Cube, CurrencyDollar, Eye, Flag, FlagCheckered, Ghost, MaskHappy, MusicNotes, PersonSimpleRun, Planet, Play, PuzzlePiece, MagnifyingGlass as Search, Skull, Sword, Target, ThumbsUp, Trophy, Users, type Icon, ChevronLeft } from "@/components/icons";
 import { api, isDesktop } from "@/services/api";
 import { useUi } from "@/stores/ui";
 import { SkelCovers, SkelDetail, SkelRows } from "@/components/ui/Skeleton";
 import { CachedImage } from "@/components/game/CachedImage";
 import { GameLogo } from "@/components/game/GameLogo";
-import { useLaunch, useVisibleGames } from "@/hooks/useData";
+import { useVisibleGames } from "@/hooks/useData";
+import { PlayButton } from "@/components/game/PlayButton";
 import { useSettings } from "@/stores/settings";
 import type { Datum } from "@/components/charts/Charts";
 import { EmptyState } from "@/components/ui/Controls";
@@ -297,10 +298,12 @@ function WorldStage({ items, label, onOpen }: { items: StageItem[]; label: strin
 
 const firstPara = (t: unknown, max = 200) => (typeof t === "string" && t.trim() ? t.split(/\n\s*\n/)[0].replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s+([,.!?;:])/g, "$1").replace(/\s{2,}/g, " ").trim().slice(0, max) : null);
 
+/** The stage's room while its games are asked for. */
+const StageSkel = ({ label }: { label: string }) => <div className="skel wstage__stage" role="status" aria-busy="true" aria-label={label} />;
+
 /** Epic's own modes on the stage; Battle Royale (the most played) is first. */
 function ModeStage({ modes, onOpen }: { modes: any[]; onOpen: (code: string) => void }) {
   const fortnite = useFortniteGame();
-  const launch = useLaunch();
   const items: StageItem[] = modes.map((m) => {
     const a = m.art ?? {};
     return {
@@ -321,9 +324,7 @@ function ModeStage({ modes, onOpen }: { modes: any[]; onOpen: (code: string) => 
       actions: (
         <>
           {fortnite?.installed && (
-            <button className="btn btn--light btn--lg" onClick={() => launch(fortnite)}>
-              <Play size={18} weight="fill" /> Play Fortnite
-            </button>
+            <PlayButton game={fortnite} className="btn btn--light btn--lg" label="Play Fortnite" />
           )}
           <button className="btn btn--lg wstage__ghost" onClick={() => onOpen(m.code)}>
             <ChartLineUp size={18} /> See the numbers
@@ -392,6 +393,8 @@ function FortniteBrowse() {
     <>
       {first?.modes?.length > 0 ? (
         <ModeStage modes={first.modes.slice(0, 3)} onOpen={go} />
+      ) : q.isLoading ? (
+        <StageSkel label="Loading Fortnite" />
       ) : (
         <div className="page-header">
           <div>
@@ -413,6 +416,8 @@ function FortniteBrowse() {
       </form>
       {q.isLoading && <SkelCovers count={8} min={260} wide label="Loading islands" />}
       {q.error && <ErrorNote error={q.error} />}
+      {/* Asked for on its own: its room is held, or it would push what's below it down. */}
+      {disc.isLoading && !q.isLoading && !q.error && <SkelCovers count={8} min={260} wide label="Loading popular islands" />}
       {popular.length > 0 && (
         <section className="section" aria-labelledby="popular-h">
           <h2 id="popular-h" className="section-title">Popular right now</h2>
@@ -466,7 +471,6 @@ const lastOf = (d: Datum[]) => (d.length ? d[d.length - 1].value : null);
 function FortniteIsland({ code }: { code: string }) {
   const toast = useUi((s) => s.toast);
   const fortnite = useFortniteGame();
-  const launch = useLaunch();
   const q = useQuery({ queryKey: ["fortnite-island", code], queryFn: () => api.fortniteIsland(code), enabled: isDesktop, staleTime: 5 * 60_000 });
   const disc = useQuery({ queryKey: ["fortnite-discover"], queryFn: api.fortniteDiscover, enabled: isDesktop, staleTime: 10 * 60_000, retry: 1 });
   if (q.isLoading) return <SkelDetail label="Loading the island" />;
@@ -492,9 +496,7 @@ function FortniteIsland({ code }: { code: string }) {
         actions={
           <>
             {fortnite?.installed && (
-              <button className="btn btn--primary btn--lg" onClick={() => launch(fortnite)}>
-                <Play size={18} weight="fill" /> Play Fortnite
-              </button>
+              <PlayButton game={fortnite} label="Play Fortnite" />
             )}
             {isCode && (
               <button
@@ -552,10 +554,15 @@ function ExperienceCard({ g, onOpen }: { g: any; onOpen: () => void }) {
   );
 }
 
+/** The last Roblox search, for coming back to it from an experience. */
+let lastRoblox = "";
+
 function RobloxBrowse() {
   const nav = useNavigate();
-  const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
+  const back = useNavigationType() === "POP";
+  const [query, setQuery] = useState(() => (back ? lastRoblox : ""));
+  const [text, setText] = useState(query);
+  lastRoblox = query;
   const sorts = useQuery({ queryKey: ["roblox-sorts"], queryFn: api.robloxSorts, enabled: isDesktop && !query, staleTime: 5 * 60_000 });
   const search = useQuery({ queryKey: ["roblox-search", query], queryFn: () => api.robloxSearch(query), enabled: isDesktop && !!query, staleTime: 5 * 60_000 });
   const open = (g: any) => nav(`/worlds/roblox/${g.universeId}`);
@@ -565,6 +572,8 @@ function RobloxBrowse() {
     <>
       {top.length > 0 ? (
         <RobloxStage games={top} onOpen={open} />
+      ) : sorts.isLoading ? (
+        <StageSkel label="Loading Roblox" />
       ) : (
         <div className="page-header">
           <div>
@@ -641,6 +650,8 @@ function RobloxExperience({ id }: { id: number }) {
     getNextPageParam: (last: any) => last?.next ?? undefined,
     enabled: isDesktop && !!placeId,
     refetchInterval: 30_000,
+    // Another order keeps the list on screen until it's here, so the page doesn't jump up.
+    placeholderData: keepPreviousData,
   });
   const [shot, setShot] = useState(0);
   const [moreAbout, setMoreAbout] = useState(false);
@@ -746,7 +757,7 @@ function RobloxExperience({ id }: { id: number }) {
       {g.description && (
         <section className="section xp-about">
           <h2 className="section-title">About</h2>
-          <p className={`xp-about__text ${longAbout && !moreAbout ? "is-clamped" : ""}`} data-selectable>{g.description}</p>
+          <p className={`xp-about__text ${longAbout && !moreAbout ? "is-clamped" : ""}`} data-morph="height" data-selectable>{g.description}</p>
           {longAbout && (
             <button className="xlink" onClick={() => setMoreAbout(!moreAbout)}>{moreAbout ? "Show less" : "Read more"}</button>
           )}

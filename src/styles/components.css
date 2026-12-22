@@ -34,6 +34,11 @@
   height: 22px;
   margin-right: 4px;
 }
+/* The white mark turns dark on the light theme, except on Cinematic's dark artwork. */
+[data-theme="light"]:not([data-cinematic="on"]) .titlebar__brand > img,
+[data-theme="light"][data-cinematic="on"]:not(:has(#main :is(.spot, .hero, .featured))) .titlebar__brand > img {
+  filter: invert(1);
+}
 .titlebar__nav {
   display: flex;
   gap: 4px;
@@ -110,7 +115,7 @@
 .titlebar__kbd {
   border: 0;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 1px 8px;
   background: var(--surface-3);
   color: var(--text-3);
   font-family: var(--font-ui);
@@ -148,7 +153,8 @@
   display: flex;
   flex-direction: column;
   width: min(680px, calc(100vw - 48px));
-  max-height: min(600px, calc(100vh - 140px));
+  /* One height, so it never jumps while typing. */
+  height: min(600px, calc(100vh - 140px));
   border-radius: 20px;
   background: var(--surface-1);
   box-shadow:
@@ -489,6 +495,18 @@
   display: flex;
   align-items: center;
   gap: 2px;
+}
+.titlebar__scan {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--text-2);
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.titlebar__scan[data-on] {
+  opacity: 1;
 }
 /* Window buttons: bare icons that brighten on hover, the same as Stellar Setup's. */
 .winctl {
@@ -1278,6 +1296,32 @@ kbd > svg {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* As big as the other values, and level with its label. */
+.row__value > .platform {
+  display: flex;
+  font-size: inherit;
+}
+
+/* Small text beside normal text: an unseen normal letter in front puts both on one line at any Windows scaling. */
+/* Centring two text sizes alone left the small one a pixel higher. */
+.nav-item__count::before,
+.ghealth__more::before,
+.ghealth__toggle::before,
+.grecline__more::before,
+.grecline__act::before,
+.st-apps > span::before,
+.st-act__time::before,
+.gall__n::before,
+.grow__title > .grow__status::before,
+.grow__title > .grow__ver::before,
+.titlebar__kbd::before {
+  content: "\200b";
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+}
+.titlebar__kbd::before {
+  font-size: var(--text-sm);
+}
 
 /* Badges */
 .badge {
@@ -1601,6 +1645,13 @@ kbd > svg {
     grid-template-rows 220ms var(--ease-out),
     padding-top 220ms var(--ease-out);
 }
+/* A new one opens its slot, so the ones above glide up instead of jumping. */
+@starting-style {
+  .toast-slot {
+    grid-template-rows: 0fr;
+    padding-top: 0;
+  }
+}
 .toast-slot > .toast {
   min-height: 0;
 }
@@ -1657,16 +1708,31 @@ kbd > svg {
   max-height: min(600px, calc(100vh - var(--titlebar-h) - 24px));
   display: flex;
   flex-direction: column;
-  /* Glass: the page shows through, softly, like the panel floats over it. */
-  background: color-mix(in srgb, var(--surface-1) 78%, transparent);
-  backdrop-filter: blur(24px) saturate(140%);
+  /* How much of the panel is still folded away as it opens (motion.css). */
+  --folded: 0%;
+  --glass: color-mix(in srgb, var(--surface-1) 78%, transparent);
+  outline: none;
+}
+/* Glass: the page shows through softly. A layer of its own so its shadow is there while the panel unfolds. */
+.notifs::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 var(--folded);
   border-radius: 18px;
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(140%);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
     var(--shadow-pop);
-  transform-origin: top right;
+}
+.notifs__in {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
   overflow: hidden;
-  outline: none;
+  clip-path: inset(0 0 var(--folded) round 18px);
 }
 .notifs__head {
   display: flex;
@@ -1892,12 +1958,22 @@ kbd > svg {
 .spin-slow {
   animation: spin 1.6s linear infinite;
 }
+/* Reduced motion: it breathes instead of turning, so it never looks stuck. */
+[data-motion="reduced"] :is(.spinner, .spin-slow) {
+  animation: spinner-breathe 1.8s ease-in-out infinite !important;
+}
+@keyframes spinner-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
 
 /* ============ Page tabs (related pages joined into one section) ============ */
+/* Out by a tab's own padding, so the first name starts where the page does. */
 .page-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: var(--s-6);
+  margin: 0 0 var(--s-6) -14px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -2217,7 +2293,6 @@ kbd > svg {
   border-radius: inherit;
   background: #fff;
   transform-origin: 0 50%;
-  transition: transform 400ms var(--ease-out);
 }
 .appupd-screen__status {
   margin-top: 12px;
@@ -2234,9 +2309,6 @@ kbd > svg {
 [data-motion="reduced"] .appupd__mark {
   animation: none;
 }
-[data-motion="reduced"] .appupd-screen__track > span {
-  transition: none;
-}
 
 /* Title bar: the game running right now, with this session's time. */
 .now-playing {
@@ -2244,7 +2316,8 @@ kbd > svg {
   align-items: center;
   gap: 10px;
   height: 32px;
-  max-width: 320px;
+  /* Never as far as the search in the middle. */
+  max-width: min(320px, calc(50vw - min(190px, 16vw) - 150px));
   margin-left: 10px;
   padding: 0 12px 0 4px;
   border: 0;
@@ -2292,7 +2365,9 @@ kbd > svg {
   text-overflow: ellipsis;
 }
 .now-playing__time {
+  flex: none;
   color: var(--text-2);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .now-playing__fps {

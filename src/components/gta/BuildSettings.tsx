@@ -2,20 +2,23 @@
 import { Chips } from "@/components/ui/Chips";
 import { useMemo, useState, type ReactNode } from "react";
 import { Select } from "@/components/ui/Select";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api";
 import { useUi } from "@/stores/ui";
 import { Dial, Segmented, Switch } from "@/components/ui/Controls";
-import { CheckCircle, Desktop, GameController, Globe, ImageIcon, Layers, Lightning, Sparkles, Speedometer, TuningSquare, Users, VideoMemory, WindowMaximise, X, type AppIcon } from "@/components/icons";
+import { CheckCircle, Desktop, GameController, Globe, ImageIcon, Layers, Lightning, Sparkles, Speedometer, TuningSquare, Users, VideoMemory, Warning, WindowMaximise, X, type AppIcon } from "@/components/icons";
 import { Dialog } from "@/components/ui/Dialog";
 import { Fold } from "@/components/ui/Fold";
 import { useSettings } from "@/stores/settings";
 import { GpuLogo } from "@/components/game/PlatformLogo";
 import { SettingRow } from "@/components/ui/SettingRow";
-import type { GtaHub, GtaProjectView } from "@/types";
+import { Swap } from "@/components/ui/Swap";
+import type { GtaBuildOption, GtaHub, GtaProjectView } from "@/types";
 import { ProjectArt, currentProject, gk, shortGpu, useSaveSettings } from "./shared";
-import { SETTING_WHAT, STEP_NAMES, bareKey, buildKeys, buildValueLabel, changeRows, fitWhy, hubValues, pcStep, recommend, screenNote, stepBlocked, thisPc, type Rec } from "./recommend";
+import { SETTING_WHAT, STEP_NAMES, bareKey, buildKeys, buildValueLabel, changeRows, fitWhy, hubValues, pcStep, recommend, screenNote, stepNote, thisPc, type Rec } from "./recommend";
 import { LaunchOptions } from "./Projects";
+import { AllSettings, useBuildOptions } from "./AllSettings";
+import { Profiles } from "./Profiles";
 
 type File = "options" | "settings" | "menu" | "userenv" | "darner" | "justcity" | "env";
 type Def =
@@ -25,7 +28,7 @@ type Def =
 type Group = "display" | "frames" | "memory";
 
 const DEFAULT = "";
-const CNF: Record<Group, Def[]> = {
+const LARP: Record<Group, Def[]> = {
   display: [
     { kind: "select", file: "menu", key: "perf_overlay", label: "Performance overlay", options: [[DEFAULT, "Game default"], ["0", "Off"], ["mini", "Small"], ["1", "Full"]] },
     { kind: "select", file: "menu", key: "style", label: "Menu style", options: [[DEFAULT, "Game default"], ["new", "New"], ["classic", "Classic"]] },
@@ -36,8 +39,8 @@ const CNF: Record<Group, Def[]> = {
   frames: [
     { kind: "select", file: "settings", key: "frame_generator", label: "Frame generator", options: [[DEFAULT, "Automatic"], ["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"]] },
     { kind: "select", file: "settings", key: "reflex", label: "Low latency", options: [[DEFAULT, "Game default"], ["off", "Off"], ["on", "On"], ["boost", "On and boost"]] },
-    { kind: "toggle", file: "userenv", key: "LARP_MFG_UNLOCKER", label: "Unlock multi frame generation", desc: "For cards that support 3x and 4x" },
-    { kind: "toggle", file: "userenv", key: "LARP_HDR", label: "HDR" },
+    { kind: "toggle", file: "menu", key: "mfg_unlocker", label: "Unlock multi frame generation", desc: "For cards that support 3x and 4x" },
+    { kind: "toggle", file: "settings", key: "hdr", label: "HDR", on: "on", off: "off" },
   ],
   memory: [
     { kind: "amount", file: "options", key: "stream_budget", label: "Streaming budget", desc: "Lower it if your card runs out of memory", min: 1000, max: 8000, step: 250, unit: "MB", defaultAt: 6236 },
@@ -48,7 +51,7 @@ const CNF: Record<Group, Def[]> = {
 const DARNER: Record<Group, Def[]> = {
   display: [],
   frames: [
-    { kind: "select", file: "darner", key: "DARNER_REFLEX", label: "Reflex", options: [[DEFAULT, "Off"], ["on", "On"], ["boost", "On and boost"]] },
+    { kind: "select", file: "settings", key: "reflex", label: "Reflex", options: [[DEFAULT, "Game default"], ["off", "Off"], ["on", "On"], ["boost", "On and boost"]] },
   ],
   memory: [
     { kind: "amount", file: "darner", key: "DARNER_VRAM_BUDGET_MB", label: "Graphics memory budget", desc: "Game default uses what Windows allows", min: 2048, max: 24576, step: 512, unit: "MB" },
@@ -69,13 +72,23 @@ const JUSTCITY: Record<Group, Def[]> = {
   ],
 };
 
-const VODKA: Record<Group, Def[]> = {
+/** Larp AMD turns HDR on with a launch variable. */
+const LARP_AMD: Record<Group, Def[]> = { ...LARP, frames: LARP.frames.map((d) => (d.key === "hdr" ? { kind: "toggle", file: "userenv", key: "LARP_HDR", label: "HDR" } : d)) };
+
+/** CNF came before the menu file and the launch variables of the builds made from it. */
+const CNF: Record<Group, Def[]> = {
   display: [],
-  frames: [{ kind: "toggle", file: "env", key: "LARP_MFG_UNLOCKER", label: "Unlock multi frame generation" }],
-  memory: [],
+  frames: LARP.frames.filter((d) => d.file === "settings" && d.key !== "hdr"),
+  memory: LARP.memory.filter((d) => d.file === "options"),
 };
 
-const SCHEMA: Record<string, Record<Group, Def[]>> = { larpcity: CNF, "larp-amd": CNF, cnf: CNF, darner: DARNER, justcity: JUSTCITY, vodka: VODKA };
+export const SCHEMA: Record<string, Record<Group, Def[]>> = { larpcity: LARP, "larp-amd": LARP_AMD, cnf: CNF, darner: DARNER, justcity: JUSTCITY };
+
+/** Only the values this build knows: the ones made from LarpCity differ in a few. */
+export function known(d: Def, all: GtaBuildOption[] | undefined): Def {
+  const o = d.kind === "select" && all?.find((x) => x.file === d.file && x.key === d.key);
+  return o && d.kind === "select" ? { ...d, options: d.options.filter(([v]) => v === DEFAULT || o.values.some(([x]) => x === v)) } : d;
+}
 const GROUPS: { value: Group | "launch"; label: string }[] = [
   { value: "display", label: "Display" },
   { value: "frames", label: "Frames" },
@@ -135,12 +148,15 @@ function useApplyRec(hub: GtaHub) {
     try {
       // The hub settings first: if they didn't save (the toast already said so), stop there.
       if ((await save(hubValues(rec))) === null) return;
+      // This build follows them too, whatever it had of its own.
+      await api.gtaBuildOptionsShare(p.id);
       for (const k of buildKeys(p.id, rec)) await api.gtaBuildConfigSet(p.id, k.file, k.key, k.value);
       toast({ title: `${name} settings applied`, body: "Every build uses them the next time it starts", tone: "ok" });
     } catch (e) {
       toast({ title: "Couldn't apply them", body: String((e as Error)?.message ?? e), tone: "danger" });
     } finally {
       await qc.invalidateQueries({ queryKey: ["gta", "config", p.id] });
+      qc.invalidateQueries({ queryKey: ["gta", "options", p.id] });
       qc.invalidateQueries({ queryKey: ["gta", "health"] });
       setBusy(false);
     }
@@ -230,6 +246,7 @@ function RecDialog({ hub, p, open, onClose }: { hub: GtaHub; p: GtaProjectView; 
   const gb = (mb: number | null) => (mb ? `${Math.round(mb / 1024)} GB` : null);
   const why = now === fit ? fitWhy(pc, card) : now < fit ? `Lighter than ${STEP_NAMES[fit]} for a steadier frame rate` : `Sharper than ${STEP_NAMES[fit]} so expect a lower frame rate`;
   const screen = screenNote(rec);
+  const note = stepNote(pc, now);
   // Keep the note's line for all profiles when any has one, so the window height stays constant.
   const anyScreen = STEP_NAMES.some((_, i) => {
     const r = recommend(pc, i - fit);
@@ -291,10 +308,16 @@ function RecDialog({ hub, p, open, onClose }: { hub: GtaHub; p: GtaProjectView; 
           value={String(now)}
           onChange={(v) => setStep(Number(v) === fit ? null : Number(v))}
           options={STEP_NAMES.map((name, i) => {
-            const blocked = stepBlocked(pc, i);
-            return { value: String(i), label: name, disabled: !!blocked, tip: blocked ?? (i === fit ? `Made for your ${card}` : undefined) };
+            return { value: String(i), label: name, tip: stepNote(pc, i) ?? (i === fit ? `Made for your ${card}` : undefined) };
           })}
         />
+        {/* Says what may go wrong and leaves the choice to the player. Its line is kept so the window never resizes. */}
+        {STEP_NAMES.some((_, i) => stepNote(pc, i)) && (
+          <p className="grec-dlg__note" role="status" data-on={note ? "" : undefined}>
+            <Warning size={16} aria-hidden="true" />
+            <span>{note ?? "\u00a0"}</span>
+          </p>
+        )}
 
         <ul className="grec-tiles" aria-label={`What ${STEP_NAMES[now]} sets`}>
           {[...rows].sort((x, y) => order(x.key) - order(y.key)).map((r) => (
@@ -352,7 +375,8 @@ export function RecommendRow({ hub, p }: { hub: GtaHub; p: GtaProjectView }) {
 }
 
 /** Recommended settings under the hub's checks, until closed with the cross. */
-export function RecommendLine({ hub, active }: { hub: GtaHub; active: boolean }) {
+/** The first line of the Play page: it comes and goes with the page like the rest of it. */
+export function RecommendLine({ hub }: { hub: GtaHub }) {
   const { current } = currentProject(hub);
   const [open, setOpen] = useState(false);
   const f = useFit(hub, current);
@@ -363,7 +387,7 @@ export function RecommendLine({ hub, active }: { hub: GtaHub; active: boolean })
   // The last reading stays on the line while it folds away, so it doesn't empty as it goes.
   const [last, setLast] = useState(f);
   if (f && f !== last && (f.diff.length !== last?.diff.length || f.fit !== last?.fit || f.card !== last?.card)) setLast(f);
-  const shown = active && !hidden && !!current && !!f;
+  const shown = !hidden && !!current && !!f;
   const g = f ?? last;
   const n = g?.diff.length ?? 0;
   const hide = () => {
@@ -372,31 +396,28 @@ export function RecommendLine({ hub, active }: { hub: GtaHub; active: boolean })
   };
   return (
     <>
-      {/* Play tab only; moves with the health line (GtaHub's bannerMove). */}
-      {active && (
-        <Fold open={shown} className="grecfold">
-          {g && current && (
-            <div className="grecline" data-set={n ? undefined : ""}>
-              {n ? <TuningSquare size={18} className="grecline__mark" aria-hidden="true" /> : <CheckCircle size={18} weight="fill" className="grecline__mark is-ok" aria-hidden="true" />}
-              <span className="grecline__say">{n ? "Recommended settings" : "Recommended settings are on"}</span>
-              <span className="grecline__more">
-                {n ? `${n} ${n === 1 ? "change" : "changes"} would suit your ${g.card}` : `${STEP_NAMES[g.fit]} made for your ${g.card}`}
-              </span>
-              {n > 0 && (
-                <button className="grecline__act is-strong" disabled={busy} onClick={() => apply(current, g.rec, STEP_NAMES[g.fit])}>
-                  Apply
-                </button>
-              )}
-              <button className="grecline__act" onClick={() => setOpen(true)}>
-                Options
+      <Fold open={shown} className="grecfold">
+        {g && current && (
+          <div className="grecline" data-set={n ? undefined : ""}>
+            {n ? <TuningSquare size={18} className="grecline__mark" aria-hidden="true" /> : <CheckCircle size={18} weight="fill" className="grecline__mark is-ok" aria-hidden="true" />}
+            <span className="grecline__say">{n ? "Recommended settings" : "Recommended settings are on"}</span>
+            <span className="grecline__more">
+              {n ? `${n} ${n === 1 ? "change" : "changes"} would suit your ${g.card}` : `${STEP_NAMES[g.fit]} made for your ${g.card}`}
+            </span>
+            {n > 0 && (
+              <button className="grecline__act is-strong" disabled={busy} onClick={() => apply(current, g.rec, STEP_NAMES[g.fit])}>
+                Apply
               </button>
-              <button className="grecline__x" aria-label="Hide recommended settings" data-tip="Hide" onClick={hide}>
-                <X size={14} />
-              </button>
-            </div>
-          )}
-        </Fold>
-      )}
+            )}
+            <button className="grecline__act" onClick={() => setOpen(true)}>
+              Options
+            </button>
+            <button className="grecline__x" aria-label="Hide recommended settings" data-tip="Hide" onClick={hide}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
+      </Fold>
       {current && <RecDialog hub={hub} p={current} open={open} onClose={() => setOpen(false)} />}
     </>
   );
@@ -406,14 +427,19 @@ export function RecommendLine({ hub, active }: { hub: GtaHub; active: boolean })
 export function BuildSettings({ hub }: { hub: GtaHub }) {
   const installed = hub.projects.filter((p) => p.installed);
   const [pick, setPick] = useState<string | null>(null);
-  const p: GtaProjectView | undefined = installed.find((x) => x.id === pick) ?? installed.find((x) => x.id === hub.settings.defaultProject) ?? installed[0];
+  const p: GtaProjectView | undefined = installed.find((x) => x.id === pick) ?? currentProject(hub).current ?? installed[0];
   const schema = p ? SCHEMA[p.id] : undefined;
   const groups = useMemo(() => GROUPS.filter((g) => g.value === "launch" || (schema && schema[g.value].length > 0)), [schema]);
   const [group, setGroup] = useState<Group | "launch">("display");
   const tab = groups.some((g) => g.value === group) ? group : groups[0].value;
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
-  const cfg = useQuery({ queryKey: ["gta", "config", p?.id], queryFn: () => api.gtaBuildConfig(p!.id), enabled: !!p });
+  // The last build's values stay until this one's are read, so each changes once instead of emptying first.
+  const cfg = useQuery({ queryKey: ["gta", "config", p?.id], queryFn: () => api.gtaBuildConfig(p!.id), enabled: !!p, placeholderData: keepPreviousData });
+  const options = useBuildOptions(hub, p).data;
+  // Kept while they fold away for a build with nothing but launch options.
+  const [tabs, setTabs] = useState(groups);
+  if (groups.length > 1 && groups !== tabs) setTabs(groups);
 
   if (!p) return <p className="gnote">Install a build to change its settings</p>;
   // What fits this PC for this build's own memory settings, shown as hints on their rows.
@@ -433,6 +459,7 @@ export function BuildSettings({ hub }: { hub: GtaHub }) {
       .catch((e) => toast({ title: "Couldn't change it", body: String((e as Error)?.message ?? e), tone: "danger" }))
       .finally(() => {
         qc.invalidateQueries({ queryKey: key });
+        qc.invalidateQueries({ queryKey: ["gta", "options", p.id] });
         // Launch variables live in the hub's record of the build too (Launch options shows them).
         if (d.file === "env") qc.invalidateQueries({ queryKey: gk.hub });
       });
@@ -456,20 +483,30 @@ export function BuildSettings({ hub }: { hub: GtaHub }) {
           }))}
         />
       )}
-      {/* Another build: its settings fade in where they stand, as one piece. */}
-      <div className="gbuildset__body gswap" key={p.id}>
-        <Segmented<Group | "launch"> label={`${p.name} settings`} value={tab} onChange={setGroup} options={groups} />
-        {tab === "launch" ? (
-          <LaunchOptions key={p.id + (p.installed?.version ?? "")} p={p} />
-        ) : (
-          <div className="card">
-            {schema![tab].map((d) => (
-              <Row key={d.file + d.key} d={d} value={cfg.data?.[d.file]?.[d.key]} set={set(d)} fit={fits.has(`${d.file}:${d.key}`) ? fits.get(`${d.file}:${d.key}`) : undefined} />
-            ))}
+      <Profiles hub={hub} p={p} onBuild={setPick} />
+      <div>
+        <Fold open={groups.length > 1}>
+          <div className="gbuildset__tabs">
+            <Segmented<Group | "launch"> label={`${p.name} settings`} value={tab} onChange={setGroup} options={tabs} />
           </div>
-        )}
-        {tab !== "launch" && <p className="gnote">Saved to {p.name}'s own settings for its next start</p>}
+        </Fold>
+        <div className="card gbuildset__card">
+          {/* Named after what's in it: two builds with the same settings only change their values. */}
+          <Swap id={tab === "launch" ? tab : `${tab} ${schema![tab].map((d) => d.file + d.key).join(" ")}`} at={GROUPS.findIndex((g) => g.value === tab)} glide>
+            {tab === "launch" ? (
+              <LaunchOptions p={p} bare />
+            ) : (
+              <div data-morph="height">
+                {schema![tab].map((d) => (
+                  <Row key={d.file + d.key} d={known(d, options)} value={cfg.data?.[d.file]?.[d.key]} set={set(d)} fit={fits.has(`${d.file}:${d.key}`) ? fits.get(`${d.file}:${d.key}`) : undefined} />
+                ))}
+              </div>
+            )}
+          </Swap>
+        </div>
       </div>
+      {/* Outside the glide above: it opens by itself (Fold), and two heights moving at once cut it off. */}
+      <AllSettings hub={hub} p={p} />
     </div>
   );
 }

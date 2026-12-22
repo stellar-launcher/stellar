@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STEP_NAMES, buildKeys, buildVerdict, changeRows, hubValues, pcStep, recommend, stepBlocked, type Pc } from "@/components/gta/recommend";
+import { STEP_NAMES, buildKeys, buildVerdict, changeRows, hubValues, pcStep, recommend, stepNote, type Pc } from "@/components/gta/recommend";
 import type { GtaSettings } from "@/types";
 
 const pc = (gpu: string, vramGb: number, ramGb = 32, screen: [number, number] = [3840, 2160]): Pc => ({ vendor: /radeon|amd/i.test(gpu) ? "amd" : /intel|arc/i.test(gpu) ? "intel" : "nvidia", gpu, vramMb: vramGb * 1024, ramMb: ramGb * 1024, screen: { w: screen[0], h: screen[1] } });
@@ -72,11 +72,12 @@ describe("recommended settings", () => {
 });
 
 describe("the recommended settings card", () => {
-  it("names steps by how they feel and blocks the ones the card can't hold", () => {
+  it("names steps by how they feel and only warns about the ones this PC may struggle with", () => {
     const small = pc("NVIDIA GeForce RTX 4060", 8);
-    expect(stepBlocked(small, 1)).toBeNull();
-    expect(stepBlocked(small, 2)).toBe("Needs about 9 GB of graphics memory and your card has 8 GB");
-    expect(stepBlocked(pc("NVIDIA GeForce RTX 4090", 24), 4)).toBeNull();
+    expect(stepNote(small, 1)).toBeNull();
+    expect(stepNote(small, 2)).toBe("Wants about 9 GB of graphics memory and your card has 8 GB so it can stutter or crash");
+    expect(stepNote(pc("NVIDIA GeForce RTX 4080", 16, 16), 3)).toBe("Wants 24 GB of memory and this PC has 16 GB so it can stutter or crash");
+    expect(stepNote(pc("NVIDIA GeForce RTX 4090", 24), 4)).toBeNull();
     expect(STEP_NAMES[pcStep(small)!]).toBe("Smoother");
   });
 

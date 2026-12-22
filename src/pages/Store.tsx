@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useNavigate, useNavigationType, useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, ExternalLink, Bookmark, BookmarkCheck, ShoppingBag, Info, Library } from "@/components/icons";
 import { api, isDesktop } from "@/services/api";
@@ -84,14 +84,19 @@ function dedupe(deals: StoreDeal[]) {
   return deals.filter((d) => (seen.has(d.gameID) ? false : (seen.add(d.gameID), true)));
 }
 
+/** Where the Store was left, for coming back to it from a game's page. */
+const kept = { storeId: null as string | null, q: "", submitted: "", tab: "discover" as "discover" | "browse" };
+
 export function StorePage() {
+  const was = useNavigationType() === "POP" ? kept : { storeId: null, q: "", submitted: "", tab: "discover" as const };
   const enabled = useSettings((s) => s.s.storeEnabled);
   const set = useSettings((s) => s.set);
   const stores = useStores().data ?? [];
-  const [storeId, setStoreId] = useState<string | null>(null);
-  const [q, setQ] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const [tab, setTab] = useState<"discover" | "browse">("discover");
+  const [storeId, setStoreId] = useState<string | null>(was.storeId);
+  const [q, setQ] = useState(was.q);
+  const [submitted, setSubmitted] = useState(was.submitted);
+  const [tab, setTab] = useState<"discover" | "browse">(was.tab);
+  Object.assign(kept, { storeId, q, submitted, tab });
   const nav = useNavigate();
   const search = useQuery({ queryKey: ["store", "search", submitted], queryFn: () => api.storeSearch(submitted), enabled: isDesktop && !!submitted && enabled });
   const activeStores = stores.filter((s) => s.isActive && ["1", "7", "8", "11", "13", "25", "3", "15", "31"].includes(s.storeID));

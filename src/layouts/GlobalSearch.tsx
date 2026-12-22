@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Accessibility, Bell, ChartColumn, Clock, Download, Heart, House, Library, LifeBuoy, Palette, GtaSix, Play, RefreshCw, Search, Settings, ShieldCheck, ShoppingBag, Tag, Users, Wrench, X, ChevronUp, ChevronDown, Update } from "@/components/icons";
+import { Accessibility, Bell, ChartColumn, Clock, Download, Heart, House, Library, LifeBuoy, Palette, Flag, GtaSix, Play, RefreshCw, Search, Settings, ShieldCheck, ShoppingBag, Tag, Users, Wrench, X, ChevronUp, ChevronDown, Update } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { CachedImage } from "@/components/game/CachedImage";
 import { useLaunch, useVisibleGames } from "@/hooks/useData";
@@ -50,6 +50,20 @@ const PLACES: {
     path: "/gta6",
     icon: GtaSix,
     keywords: "gta grand theft auto vi 6",
+    group: "Pages",
+  },
+  {
+    label: "Mission guide",
+    path: "/gta6/saves/guide",
+    icon: Flag,
+    keywords: "gta story walkthrough missions help stuck progress chapter",
+    group: "Pages",
+  },
+  {
+    label: "GTA VI setting profiles",
+    path: "/gta6/settings",
+    icon: GtaSix,
+    keywords: "gta share code friend profile preset build settings",
     group: "Pages",
   },
   {
@@ -205,8 +219,8 @@ function useDebounced<T>(value: T, ms: number) {
 
 type Item = { key: string; run: () => void };
 
-/** Title bar search: recents first, then games, pages, settings, actions and deals; Ctrl K opens it. */
-export function GlobalSearch() {
+/** Title bar search: recents first, then games, pages, settings, actions and deals; Ctrl K opens it on every page. */
+export function GlobalSearch({ pill = true }: { pill?: boolean }) {
   const nav = useNavigate();
   const launch = useLaunch();
   const { games } = useVisibleGames();
@@ -217,7 +231,10 @@ export function GlobalSearch() {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (open) return setShown(true);
-    const t = window.setTimeout(() => setShown(false), 130);
+    const t = window.setTimeout(() => {
+      setShown(false);
+      setQ("");
+    }, 130);
     return () => window.clearTimeout(t);
   }, [open]);
   const [active, setActive] = useState(0);
@@ -226,11 +243,20 @@ export function GlobalSearch() {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const tick = useUi((s) => s.searchFocusTick);
+  const asked = useRef(tick);
   useEffect(() => {
-    if (tick) setOpen(true);
+    if (tick === asked.current) return;
+    asked.current = tick;
+    setOpen(true);
   }, [tick]);
+  // The keyboard comes back to where it was once it closes.
   useEffect(() => {
-    if (open) requestAnimationFrame(() => input.current?.focus());
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    requestAnimationFrame(() => input.current?.focus());
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
   }, [open]);
 
   const query = q.trim();
@@ -277,10 +303,7 @@ export function GlobalSearch() {
     setRecent(next);
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
   };
-  const close = () => {
-    setOpen(false);
-    setQ("");
-  };
+  const close = () => setOpen(false);
   const go = (path: string) => {
     remember(query);
     close();
@@ -310,7 +333,7 @@ export function GlobalSearch() {
       e.preventDefault();
       if (q) setQ("");
       else close();
-    }
+    } else if (e.key === "Tab") e.preventDefault();
   };
 
   useEffect(() => setActive(0), [query, open]);
@@ -525,6 +548,35 @@ export function GlobalSearch() {
               })()}
           </section>
         )}
+        {gameHits.length === 0 &&
+          placeHits.length === 0 &&
+          !showRescan &&
+          storeHits.length === 0 && (
+            <p className="gs__empty">
+              Nothing in your library matches “{query}”
+            </p>
+          )}
+        <section className="gs__group">
+          {(() => {
+            const path = `/library?q=${encodeURIComponent(query)}`;
+            const i = add("all", () => go(path));
+            return (
+              <button
+                className="gs-row gs-row--all"
+                {...row(i)}
+                onClick={() => go(path)}
+              >
+                <span className="gs-row__icon">
+                  <Search size={17} />
+                </span>
+                <span className="gs-row__title">
+                  Search the whole library for “{query}”
+                </span>
+              </button>
+            );
+          })()}
+        </section>
+        {/* The store answers late, so its results go last and nothing above them moves. */}
         {storeHits.length > 0 && (
           <section className="gs__group">
             <h3 className="gs__label">In the store</h3>
@@ -555,46 +607,18 @@ export function GlobalSearch() {
             })}
           </section>
         )}
-        {gameHits.length === 0 &&
-          placeHits.length === 0 &&
-          !showRescan &&
-          storeHits.length === 0 && (
-            <p className="gs__empty">
-              Nothing in your library matches “{query}”
-            </p>
-          )}
         {store.isFetching && storeHits.length === 0 && (
           <p className="gs__pending">
             <span className="spinner" aria-hidden="true" /> Checking the store
           </p>
         )}
-        <section className="gs__group">
-          {(() => {
-            const path = `/library?q=${encodeURIComponent(query)}`;
-            const i = add("all", () => go(path));
-            return (
-              <button
-                className="gs-row gs-row--all"
-                {...row(i)}
-                onClick={() => go(path)}
-              >
-                <span className="gs-row__icon">
-                  <Search size={17} />
-                </span>
-                <span className="gs-row__title">
-                  Search the whole library for “{query}”
-                </span>
-              </button>
-            );
-          })()}
-        </section>
       </>
     );
   }
 
   return (
     <>
-      <button
+      {pill && <button
         type="button"
         className="titlebar__search gs-pill"
         onClick={() => setOpen(true)}
@@ -605,14 +629,14 @@ export function GlobalSearch() {
         <Search size={15} aria-hidden="true" />
         <span className="gs-pill__text">Search</span>
         <kbd className="titlebar__kbd" aria-hidden="true">Ctrl K</kbd>
-      </button>
+      </button>}
       {shown &&
         createPortal(
           <div
             className={`gsp-scrim ${open ? "" : "is-closing"}`}
             onPointerDown={(e) => e.target === e.currentTarget && close()}
           >
-            <div ref={root} className="gsp" role="dialog" aria-modal="true" aria-label="Search">
+            <div ref={root} className="gsp" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKey} onMouseDown={(e) => e.target !== input.current && e.preventDefault()}>
               <div className="gsp__bar">
                 <Search size={20} aria-hidden="true" />
                 <input
@@ -629,7 +653,6 @@ export function GlobalSearch() {
                   spellCheck={false}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  onKeyDown={onKey}
                 />
                 {q ? (
                   <button className="gsp__x" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => setQ("")}>

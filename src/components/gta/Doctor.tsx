@@ -11,7 +11,7 @@ import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { useAway } from "@/components/ui/useAway";
 import { formatBytes, formatHours, relativeTime } from "@/utils/format";
 import type { GtaDiagnosis, GtaHealthItem, GtaHub, GtaProjectView, GtaSession } from "@/types";
-import { GPU_NAMES, gk, hasUpdate, useGtaActions, useLatest, useLogWindow, useSaveSettings, useSkips } from "./shared";
+import { GPU_NAMES, gk, hasUpdate, useGtaActions, useLatest, useLogWindow, useSaveSettings, useSkips, during } from "./shared";
 import { healthKey, useHidden } from "./hidden";
 import { usePcSetup } from "./PcSetup";
 import { upscaleName } from "./recommend";
@@ -61,13 +61,13 @@ export function useClearCache() {
       onConfirm={() => {
         const t = target!;
         setTarget(null);
-        Promise.all(t.dirs.map((d) => api.gtaClearCache(d)))
+        void during(`clear:${t.p.id}`, "Clearing", () => Promise.all(t.dirs.map((d) => api.gtaClearCache(d)))
           .then(() => toast({ title: `${t.p.name}'s shader cache is cleared`, body: "The next start builds it again", tone: "ok" }))
           .catch((e) => toast({ title: "Couldn't clear it", body: String((e as Error)?.message ?? e), tone: "danger" }))
           .finally(() => {
-            qc.invalidateQueries({ queryKey: ["gta", "size"] });
             qc.invalidateQueries({ queryKey: ["gta", "health"] });
-          });
+            return qc.invalidateQueries({ queryKey: ["gta", "size"] });
+          }));
       }}
     />
   );
@@ -365,7 +365,8 @@ export function DoctorBody({ hub, p, d, onFix }: { hub: GtaHub; p: GtaProjectVie
               data-first={i === 0 || undefined}
               onClick={() => {
                 f.run();
-                onFix?.();
+                // Clearing asks first, in here, so this window stays open for it.
+                if (f.id !== "clear-cache") onFix?.();
               }}
             >
               <span className="gdoc__fixtitle">{f.title}</span>

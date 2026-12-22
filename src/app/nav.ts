@@ -53,21 +53,21 @@ export function sectionOf(path: string) {
 
 /** How a page change looks (motion.css, Pages): "page", "tab" under a fixed header, or "live". */
 export type MoveKind = "page" | "tab" | "live";
-export function planMove(from: string, to: string, scrolled: boolean): { kind: MoveKind; top: boolean; glide?: boolean } {
+export function planMove(from: string, to: string): { kind: MoveKind; top: boolean } {
   if (sectionOf(from) !== sectionOf(to)) return { kind: "page", top: true };
   if (sectionOf(to) === "gta6") {
     // The hub opens at the top; its tabs change in place, and a build's own page is a move to another page.
     const idA = from.split("/")[3];
     const idB = to.split("/")[3];
     if (idA || idB) return { kind: "page", top: true };
-    return { kind: "live", top: true, glide: scrolled };
+    return { kind: "live", top: true };
   }
   // Settings keeps its section list in place itself (Settings.tsx).
   return { kind: "tab", top: false };
 }
 
-/** The move in progress: `from` is the scroll before it, `last` the page left, `restore` where the new page opens. */
-export const move: { kind: MoveKind; glide?: boolean; carried?: boolean; from: number; last: string; restore?: number; before?: () => void } = { kind: "page", from: 0, last: "" };
+/** The move in progress: `last` is the page left, `restore` where the new page opens, `leaving` the old tab fading away. */
+export const move: { kind: MoveKind; last: string; restore?: number; before?: () => void; leaving?: Animation } = { kind: "page", last: "" };
 
 /** Set right before navigating to change page with no motion at all, for that one move. */
 export const stillMove = { next: false };

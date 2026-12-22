@@ -1,9 +1,11 @@
 // GTA VI hub: saves. Each is a named playthrough; the one in use is put in whichever build Play starts.
+import { storyDone, storyPercent } from "./storyline";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { ArrowsLeftRight, Check, Copy, DotsThree, Export, FloppyDisk, FolderOpen, History, Pencil, Play, Plus, ShieldCheck, Sparkles, Trash, UploadSimple, Warning, X } from "@/components/icons";
+import { ArrowsLeftRight, Check, Copy, DotsThree, Export, Flag, FloppyDisk, FolderOpen, History, Pencil, Play, Plus, ShieldCheck, Sparkles, Trash, UploadSimple, Warning, X } from "@/components/icons";
 import { api } from "@/services/api";
 import { useUi } from "@/stores/ui";
 import { EmptyState, IconButton } from "@/components/ui/Controls";
@@ -11,11 +13,12 @@ import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { Menu, type MenuEntry } from "@/components/ui/Menu";
 import { formatBytes, relativeTime } from "@/utils/format";
 import type { GtaHub, GtaSave, GtaSaveVersion } from "@/types";
-import { gk, useGtaActions, useHub } from "./shared";
+import { gk, useGtaActions, useHub, useWorking, during, useFail } from "./shared";
 import { useHidden } from "./hidden";
 import { useAway } from "@/components/ui/useAway";
 import { AmericasMark, LAUNCHER_NAMES, LauncherIcon } from "./Library";
 import { SkelRows } from "@/components/ui/Skeleton";
+import { useListMoves } from "@/utils/listMoves";
 
 const full = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : undefined);
 
@@ -31,16 +34,27 @@ function buildName(hub: GtaHub, id: string | null | undefined) {
 const savedFrom = (s: GtaSave) => s.launcher ?? (s.origin === "americas" ? "americas" : null);
 
 /** One line under a save's name: when it was last played and with which build, and its size. */
-export function saveMeta(hub: GtaHub, s: GtaSave) {
+function savedLine(hub: GtaHub, s: GtaSave) {
   if (!s.files) return "Empty for a new game";
   const by = buildName(hub, s.playedWith);
   const when = s.playedAt ? `Played ${relativeTime(s.playedAt)}${by ? ` with ${by}` : ""}` : savedFrom(s) ? `From ${LAUNCHER_NAMES[savedFrom(s)!]}` : s.origin === "found" ? "Found on this PC" : s.origin === "imported" ? "Imported" : `Saved ${relativeTime(s.updated)}`;
   return `${when}, ${formatBytes(s.bytes)}`;
 }
 
-function useFail() {
-  const toast = useUi((s) => s.toast);
-  return (title: string) => (e: unknown) => toast({ title, body: String((e as Error)?.message ?? e), tone: "danger" });
+const storyLine = (s: GtaSave) => (s.files && s.story ? `Story ${storyDone(s.story) ? "finished" : `${storyPercent(s.story)}%`}` : null);
+
+/** The same line in words only, for a tip. */
+export const saveHint = (hub: GtaHub, s: GtaSave) => [storyLine(s), savedLine(hub, s)].filter(Boolean).join(", ");
+
+/** How far the story is, in the story's own colour, then the rest of the line. */
+function SaveMeta({ hub, s }: { hub: GtaHub; s: GtaSave }) {
+  const story = storyLine(s);
+  return (
+    <>
+      {story && <span className="gsave__story">{story}</span>}
+      {savedLine(hub, s)}
+    </>
+  );
 }
 
 function Head({ id, title, children }: { id: string; title: ReactNode; children?: ReactNode }) {
@@ -97,6 +111,7 @@ function UseDialog({ target, onClose, onDone }: { target: GtaSave | null; onClos
 
 export function SavesTab({ hub }: { hub: GtaHub }) {
   const q = useSaves();
+  const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const fail = useFail();
@@ -110,29 +125,36 @@ export function SavesTab({ hub }: { hub: GtaHub }) {
   const [using, setUsing] = useState<{ id: string; added: boolean } | null>(null);
   const reload = () => qc.invalidateQueries({ queryKey: gk.saves });
   const data = q.data;
+  const importing = useWorking((s) => !!s.map["save:import"]);
+  const list = useRef<HTMLUListElement>(null);
+  useListMoves(list, [data?.saves.map((s) => s.id).join(" ")], true);
   const duplicate = (s: GtaSave) =>
-    api
-      .gtaSaveDuplicate(s.id)
-      .then(() => {
-        toast({ title: `Made a copy of “${s.name}”`, tone: "ok" });
-        reload();
-      })
-      .catch(fail("Couldn't copy it"));
+    during(`save:${s.id}`, "Copying", () =>
+      api
+        .gtaSaveDuplicate(s.id)
+        .then(() => {
+          toast({ title: `Made a copy of “${s.name}”`, tone: "ok" });
+          return reload();
+        })
+        .catch(fail("Couldn't copy it")),
+    );
   const exportIt = async (s: GtaSave) => {
     const dest = await saveDialog({ title: "Export save", defaultPath: `${s.name}.zip`, filters: [{ name: "Zip", extensions: ["zip"] }] });
     if (!dest) return;
-    api.gtaSaveExport(s.id, dest).then(() => toast({ title: "Save exported", tone: "ok" })).catch(fail("Couldn't export it"));
+    void during(`save:${s.id}`, "Exporting", () => api.gtaSaveExport(s.id, dest).then(() => toast({ title: "Save exported", tone: "ok" })).catch(fail("Couldn't export it")));
   };
   const importIt = async () => {
     const f = await openDialog({ title: "Import a save", filters: [{ name: "Zip", extensions: ["zip"] }] });
     if (typeof f !== "string") return;
-    api
-      .gtaSaveImport(f, "")
-      .then(() => {
-        toast({ title: "Save imported", tone: "ok" });
-        reload();
-      })
-      .catch(fail("Couldn't import it"));
+    void during("save:import", "Importing", () =>
+      api
+        .gtaSaveImport(f, "")
+        .then(() => {
+          toast({ title: "Save imported", tone: "ok" });
+          return reload();
+        })
+        .catch(fail("Couldn't import it")),
+    );
   };
 
   if (q.isLoading) return <SkelRows count={3} thumb="square" label="Looking for saves" />;
@@ -156,8 +178,11 @@ export function SavesTab({ hub }: { hub: GtaHub }) {
           <button className="btn btn--sm" onClick={() => setNaming({ save: null })}>
             <Plus size={14} /> New game
           </button>
-          <button className="btn btn--ghost btn--sm" onClick={importIt}>
-            <UploadSimple size={14} /> Import
+          <button className="btn btn--ghost btn--sm" onClick={importIt} disabled={importing} data-morph>
+            {importing ? <span className="spinner" aria-hidden="true" /> : <UploadSimple size={14} />} {importing ? "Importing" : "Import"}
+          </button>
+          <button className="btn btn--ghost btn--sm" onClick={() => nav("/gta6/saves/guide")}>
+            <Flag size={14} /> Mission guide
           </button>
           <IconButton size="sm" label="Open saves folder" onClick={() => a.open(data.dir)}>
             <FolderOpen size={16} />
@@ -173,7 +198,7 @@ export function SavesTab({ hub }: { hub: GtaHub }) {
             </div>
           </div>
         ) : (
-          <ul className="llist gsaves">
+          <ul className="llist gsaves" ref={list}>
             {data.saves.map((s) => (
               <SaveRow
                 key={s.id}
@@ -181,7 +206,7 @@ export function SavesTab({ hub }: { hub: GtaHub }) {
                 s={s}
                 inUse={s.id === current?.id}
                 others={data.saves.length > 1}
-                onUse={() => switchTo(s, toast).then(reload, fail("Couldn't switch saves"))}
+                onUse={() => void during(`save:${s.id}`, "Switching", () => switchTo(s, toast).then(reload, fail("Couldn't switch saves")))}
                 onRename={() => setNaming({ save: s })}
                 onDuplicate={() => duplicate(s)}
                 onCopy={() => setCopying(s)}
@@ -257,7 +282,7 @@ export function SavesTab({ hub }: { hub: GtaHub }) {
         onConfirm={() => {
           const s = del!;
           setDel(null);
-          api.gtaSaveDelete(s.id).then(reload).catch(fail("Couldn't delete it"));
+          void during(`save:${s.id}`, "Deleting", () => api.gtaSaveDelete(s.id).then(() => { toast({ title: `“${s.name}” is deleted`, tone: "ok" }); return reload(); }).catch(fail("Couldn't delete it")));
         }}
       />
     </div>
@@ -293,6 +318,7 @@ function SaveRow({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const doing = useWorking((x) => x.map[`save:${s.id}`]);
   const items: MenuEntry[] = [
     { label: "Rename", icon: <Pencil size={15} />, onSelect: onRename },
     { label: "Make a copy", icon: <Copy size={15} />, onSelect: onDuplicate },
@@ -306,17 +332,17 @@ function SaveRow({
     { label: "Delete", icon: <Trash size={15} />, danger: true, onSelect: onDelete, disabled: s.playing },
   ];
   return (
-    <li className="litem gsave" data-on={inUse || undefined}>
+    <li className="litem gsave" data-move-key={s.id} data-on={inUse || undefined}>
       <span className="litem__icon gsave__icon" aria-hidden="true">
         <LauncherIcon id={savedFrom(s)} other={<FloppyDisk size={20} />} />
       </span>
       <span className="litem__text">
         <span className="litem__title">
-          {s.name}
-          {s.playing ? <span className="litem__note is-ok">Playing now</span> : inUse && <span className="litem__note is-ok">In use</span>}
+          <span className="litem__name">{s.name}</span>
+          {doing ? <span className="litem__note" role="status">{doing}</span> : s.playing ? <span className="litem__note is-ok">Playing now</span> : inUse && <span className="litem__note is-ok">In use</span>}
           {s.health === "damaged" && <span className="litem__note is-bad">Damaged</span>}
         </span>
-        <span className="litem__meta" data-tip={full(s.playedAt ?? s.updated)}>{saveMeta(hub, s)}</span>
+        <span className="litem__meta" data-tip={full(s.playedAt ?? s.updated)}><SaveMeta hub={hub} s={s} /></span>
       </span>
       <span className="litem__actions">
         {s.health === "repaired" && (
@@ -329,7 +355,7 @@ function SaveRow({
         ) : inUse ? (
           <span className="gsave__using" aria-hidden="true"><Check size={16} weight="bold" /></span>
         ) : (
-          <button className="btn btn--sm btn--primary" onClick={onUse}>
+          <button className="btn btn--sm btn--primary" disabled={!!doing} onClick={onUse}>
             <Play size={13} weight="fill" /> Use this
           </button>
         )}
@@ -635,9 +661,10 @@ function FoundSaves({ onAdded }: { onAdded: (id: string) => void }) {
     setBusy(path);
     api
       .gtaFoundSaveImport(path)
-      .then((id) => {
-        qc.invalidateQueries({ queryKey: ["gta", "found-saves"] });
+      .then(async (id) => {
         onAdded(id);
+        // The button stays busy until the list knows, or the same save could be added twice.
+        await qc.invalidateQueries({ queryKey: ["gta", "found-saves"] });
       })
       .catch(fail("Couldn't add those saves"))
       .finally(() => setBusy(null));
@@ -647,9 +674,7 @@ function FoundSaves({ onAdded }: { onAdded: (id: string) => void }) {
     setBusy(f.path);
     api
       .gtaFoundSaveUpdate(f.path)
-      .then(() => {
-        qc.invalidateQueries({ queryKey: ["gta"] });
-      })
+      .then(() => qc.invalidateQueries({ queryKey: ["gta"] }))
       .catch(fail("Couldn't bring that progress in"))
       .finally(() => setBusy(null));
   };
@@ -797,9 +822,12 @@ export function SavePicker({ hub, open, onClose }: { hub: GtaHub; open: boolean;
     setChoice(null);
     onClose();
   };
+  const [busy, setBusy] = useState(false);
   // Switching loses nothing: every save stays as it is in Your saves.
   const apply = async () => {
     if (!switching) return close();
+    if (busy) return;
+    setBusy(true);
     try {
       if (value === "new") {
         await api.gtaSaveNew("", true);
@@ -812,9 +840,11 @@ export function SavePicker({ hub, open, onClose }: { hub: GtaHub; open: boolean;
       close();
     } catch (e) {
       fail(value === "new" ? "Couldn't make it" : "Couldn't switch saves")(e);
+    } finally {
+      setBusy(false);
     }
   };
-  const opt = (id: string, icon: ReactNode, title: string, meta: string, tag?: string) => (
+  const opt = (id: string, icon: ReactNode, title: string, meta: ReactNode, tag?: string) => (
     <div key={id} className="gopt" data-on={value === id || undefined}>
       <button className="gopt__pick" role="radio" aria-checked={value === id} onClick={() => setChoice(id)}>
         <span className="gopt__icon" aria-hidden="true">{icon}</span>
@@ -841,7 +871,7 @@ export function SavePicker({ hub, open, onClose }: { hub: GtaHub; open: boolean;
             Manage saves
           </Link>
           <button className="btn btn--ghost" onClick={close}>Cancel</button>
-          <button className="btn btn--primary" onClick={apply} disabled={!data}>
+          <button className="btn btn--primary" onClick={apply} disabled={!data || busy}>
             Use this
           </button>
         </>
@@ -851,7 +881,7 @@ export function SavePicker({ hub, open, onClose }: { hub: GtaHub; open: boolean;
         <SkelRows count={3} thumb="square" label="Looking for saves" />
       ) : (
         <div className="gopts gopts--scroll" role="radiogroup" aria-label="Save to play">
-          {(data?.saves ?? []).map((s) => opt(s.id, <LauncherIcon id={savedFrom(s)} size={28} other={<FloppyDisk size={20} />} />, s.name, s.health === "damaged" ? "Damaged so repair it under Manage saves" : saveMeta(hub, s), s.id === data?.current ? "In use" : undefined))}
+          {(data?.saves ?? []).map((s) => opt(s.id, <LauncherIcon id={savedFrom(s)} size={28} other={<FloppyDisk size={20} />} />, s.name, s.health === "damaged" ? "Damaged so repair it under Manage saves" : <SaveMeta hub={hub} s={s} />, s.id === data?.current ? "In use" : undefined))}
           {opt("new", <Sparkles size={20} />, "Start a new game", "A new save from the very beginning")}
         </div>
       )}

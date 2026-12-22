@@ -18,8 +18,8 @@ function snapOf(box: HTMLElement): Snap {
   return { box, items, h: box.offsetHeight };
 }
 
-/** Animates a list or grid as it changes: stays glide, new focus in, gone blur out (`data-move-key` per child). */
-export function useListMoves(ref: RefObject<HTMLElement | null>, deps: unknown[]) {
+/** Animates a list or grid as it changes: stays glide, new focus in, gone blur out (`data-move-key` per child); `plain` leaves the blur out, whose first use costs a frame or ten. */
+export function useListMoves(ref: RefObject<HTMLElement | null>, deps: unknown[], plain = false) {
   const snap = useRef<Snap | null>(null);
   // Things also move between changes (a row opens, a resize): compare with where they are now.
   useLayoutEffect(() => {
@@ -62,7 +62,7 @@ export function useListMoves(ref: RefObject<HTMLElement | null>, deps: unknown[]
     const coming = [...now.items].filter(([k]) => far.has(k) || !before.items.has(k));
     const going = [...before.items].filter(([k, b]) => (!now.items.has(k) || far.has(k)) && seen(b));
     // With many at once the soft focus is left out: blurring dozens of cards a frame stutters.
-    const light = coming.length + going.length > 14;
+    const light = plain || coming.length + going.length > 14;
 
     if (Math.abs(before.h - now.h) >= 1) {
       // Clipped while it resizes, with rows packed at the top, so fading copies don't spill and grids don't relayout.

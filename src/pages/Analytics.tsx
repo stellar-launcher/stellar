@@ -332,7 +332,7 @@ export function AnalyticsPage() {
                 <p className="st-empty">{NOTHING[period]}</p>
               ) : (
                 <>
-                  <ul className="st-rank">
+                  <ul className="st-rank" data-morph="height">
                     {shownRows.map((r) => (
                       <li key={r.game.id}>
                         <button type="button" className="st-rank__row" onClick={() => open(r.game)} data-ctx="game" data-ctx-id={r.game.id} data-tip={`${Math.round((r.sec / Math.max(1, p.total)) * 100)}% of your time`}>

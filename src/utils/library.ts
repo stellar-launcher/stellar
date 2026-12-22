@@ -80,6 +80,14 @@ export function filterGames(games: Game[], f: LibraryFilters, now = Date.now()):
   });
 }
 
+/** When a release date is, as stores write them ("10 Dec, 2020", "Q4 2025"); unknown ones come last. */
+export function releaseTime(date: string | null): number {
+  if (!date) return 0;
+  const quarter = /Q([1-4])\D+(\d{4})/i.exec(date);
+  const t = quarter ? Date.UTC(Number(quarter[2]), Number(quarter[1]) * 3 - 1, 1) : Date.parse(date.replace(",", ""));
+  return Number.isFinite(t) ? t : 0;
+}
+
 export function sortGames(games: Game[], key: SortKey, includeImported = true): Game[] {
   const arr = [...games];
   const byTitle = (a: Game, b: Game) => a.sortTitle.localeCompare(b.sortTitle, undefined, { numeric: true, sensitivity: "base" });
@@ -100,7 +108,7 @@ export function sortGames(games: Game[], key: SortKey, includeImported = true): 
     case "platform":
       return arr.sort((a, b) => a.source.localeCompare(b.source) || byTitle(a, b));
     case "release":
-      return arr.sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "") || byTitle(a, b));
+      return arr.sort((a, b) => releaseTime(b.releaseDate) - releaseTime(a.releaseDate) || byTitle(a, b));
     case "size":
       return arr.sort((a, b) => (b.installSize ?? 0) - (a.installSize ?? 0) || byTitle(a, b));
   }

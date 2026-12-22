@@ -276,6 +276,8 @@ function FindGames({
     if (startedAt != null) setRound((r) => r + 1);
     // Even an instant scan gets a moment on screen, so it reads as having looked.
     window.setTimeout(() => setMinTime(true), 2400);
+    // The choices are made by now, so covers can be looked up while the games come in.
+    api.setSetting("artworkChosen", true).catch(() => {});
     api.startScan().catch(() => setFailed(true));
   };
 

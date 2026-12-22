@@ -72,11 +72,21 @@ fn run(app: &AppHandle, only: Option<Vec<String>>) {
                 let mut seen = vec![];
                 let mut added = 0usize;
                 let mut removed = 0usize;
+                // Looked at without holding the library: a network drive that's off can take a while to answer.
+                let stored = db::install_paths(&state.db.lock().unwrap(), platform).unwrap_or_default();
+                let drives = Drives::look(det.games.iter().filter_map(|g| g.install_path.as_deref()).chain(stored.iter().map(String::as_str)), &drive_there);
                 {
                     let conn = state.db.lock().unwrap();
                     let now = now_ms();
                     let tx = conn.unchecked_transaction();
                     for g in &det.games {
+                        // Its launcher lists it but the drive it's on is unplugged: that isn't uninstalled.
+                        if !g.installed && g.install_path.as_deref().is_some_and(|p| !drives.there(p)) {
+                            if let Ok(Some(id)) = db::seen_away(&conn, g, now) {
+                                seen.push(id);
+                                continue;
+                            }
+                        }
                         match db::upsert_detected(&conn, g, now) {
                             Ok((id, is_new, reinstalled)) => {
                                 seen.push(id);
@@ -93,7 +103,7 @@ fn run(app: &AppHandle, only: Option<Vec<String>>) {
                     }
                     // Only mark games missing when the platform itself was found, else keep the previous state.
                     if found_anything && platform != "standalone" {
-                        if let Ok(missing) = db::mark_missing_uninstalled(&conn, platform, &seen, &drive_there) {
+                        if let Ok(missing) = db::mark_missing_uninstalled(&conn, platform, &seen, &|p| drives.there(p)) {
                             for (id, _) in &missing {
                                 let _ = db::add_activity(&conn, Some(*id), "removed", Some(platform));
                             }
@@ -113,6 +123,10 @@ fn run(app: &AppHandle, only: Option<Vec<String>>) {
                     game_count: count,
                     note: det.note.clone(),
                 });
+                // Their covers are looked up right away instead of after the whole scan.
+                if added > 0 {
+                    crate::metadata::enrich_in_background(app.clone());
+                }
                 let mut p = state.scan.lock().unwrap();
                 p.found += det.games.len();
                 p.added += added;
@@ -156,6 +170,30 @@ fn run(app: &AppHandle, only: Option<Vec<String>>) {
     crate::metadata::enrich_in_background(app.clone());
 }
 
+/// Which drives and network folders are there right now, each looked at once.
+struct Drives(std::collections::HashMap<String, bool>);
+
+impl Drives {
+    fn look<'a>(paths: impl Iterator<Item = &'a str>, there: &dyn Fn(&str) -> bool) -> Self {
+        let mut map = std::collections::HashMap::new();
+        for p in paths {
+            map.entry(root_of(p)).or_insert_with(|| there(p));
+        }
+        Drives(map)
+    }
+
+    fn there(&self, path: &str) -> bool {
+        self.0.get(&root_of(path)).copied().unwrap_or(true)
+    }
+}
+
+fn root_of(path: &str) -> String {
+    match std::path::Path::new(path).components().next() {
+        Some(std::path::Component::Prefix(p)) => p.as_os_str().to_string_lossy().to_lowercase(),
+        _ => String::new(),
+    }
+}
+
 /// Whether the drive or network folder a path is on can be reached right now.
 fn drive_there(path: &str) -> bool {
     use std::path::{Component, Path};
@@ -188,4 +226,21 @@ fn refresh_standalone(app: &AppHandle) -> Result<platforms::Detection, String> {
         let _ = conn.execute("UPDATE games SET installed = ?1 WHERE id = ?2", rusqlite::params![ok as i64, id]);
     }
     Ok(platforms::Detection { client_path: None, games: vec![], note: None })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_drive_is_looked_at_once() {
+        let looks = std::cell::Cell::new(0);
+        let games: Vec<String> = (0..50).map(|i| format!("Z:\\Games\\{i}")).chain(["c:\\a".into(), "C:\\b".into()]).collect();
+        let d = Drives::look(games.iter().map(String::as_str), &|p| {
+            looks.set(looks.get() + 1);
+            !p.starts_with('Z')
+        });
+        assert_eq!(looks.get(), 2);
+        assert!(!d.there("z:\\Games\\new") && d.there("C:\\x") && d.there("D:\\never looked at"));
+    }
 }

@@ -467,6 +467,65 @@ export interface GtaHealthItem {
   url: string | null;
 }
 /** A build's own advice for this PC (LarpCity's `larp recommend`). */
+/** One of a build's own settings (gta/options.rs). */
+export interface GtaBuildOption {
+  file: string;
+  key: string;
+  label: string;
+  group: "frames" | "picture" | "detail" | "light" | "hdr" | "camera" | "controls" | "overlay" | "memory" | "other";
+  about: string | null;
+  /** Each value and its name; empty for a number. */
+  values: [string, string][];
+  /** Lowest, highest, step and unit. */
+  number: [number, number, number, string] | null;
+  untested: boolean;
+  default: string | null;
+  /** Set for this build; null leaves it to the hub's setting in `shared`, else to the build. */
+  value: string | null;
+  shared: string | null;
+}
+
+/** The hub's game settings a profile holds: the same for every build. */
+export type GtaProfileShared = Pick<GtaSettings, "console" | "resolution" | "windowMode" | "frameRate" | "frameGen" | "upscale">;
+
+/** A build's own setting in a profile, in words. */
+export interface GtaProfileLine {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface GtaProfile {
+  id: string;
+  name: string;
+  /** The card it was made on. */
+  gpu: string | null;
+  fromCode: boolean;
+  shared: GtaProfileShared;
+  lines: GtaProfileLine[];
+  /** The build is set to exactly this now. */
+  on: boolean;
+}
+
+export interface GtaProfiles {
+  list: GtaProfile[];
+  canGoBack: boolean;
+}
+
+/** What a friend's code would set, before anything changes. */
+export interface GtaCode {
+  name: string;
+  gpu: string | null;
+  /** The build it was made for, when Stellar knows it. */
+  madeFor: string | null;
+  /** The build it goes to here. */
+  build: string;
+  shared: GtaProfileShared;
+  lines: GtaProfileLine[];
+  /** Settings this build doesn't have. */
+  missing: number;
+}
+
 export interface GtaBuildAdvice {
   pc: string | null;
   changes: { key: string; now: string; to: string; why: string; evidence: string }[];
@@ -611,6 +670,16 @@ export interface GtaSave {
   health: "fine" | "repaired" | "damaged";
   /** What Stellar did after a crash damaged it, and up to when its progress goes. */
   repair: { at: number; how: "game" | "mended" | "version" | "kept" | "part" | "name"; until: number } | null;
+  /** How far its newest progress is in the story (gta/story.rs). */
+  story: GtaStory | null;
+}
+export interface GtaStory {
+  /** As the game counts it, 0 to 100. */
+  percent: number;
+  /** The mission finished last, in the game's language. */
+  mission: string | null;
+  autosave: boolean;
+  at: number;
 }
 /** A full look at one save: its files, every earlier version and the copy in the game's folder. */
 export interface GtaSaveHealth {

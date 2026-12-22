@@ -7,17 +7,17 @@ use crate::state::AppState;
 use once_cell::sync::Lazy;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Semaphore;
 
-static DOWNLOADS: Lazy<Semaphore> = Lazy::new(|| Semaphore::new(6));
+static DOWNLOADS: Lazy<Semaphore> = Lazy::new(|| Semaphore::new(8));
 /// Shrinking a large picture takes a core and its full size in memory, so only a few run at once.
 static SHRINKS: Lazy<Semaphore> = Lazy::new(|| Semaphore::new(3));
 static ENRICHING: AtomicBool = AtomicBool::new(false);
-/// Set when a shop was busy or out of reach, so what it didn't say isn't taken for an answer.
-static NO_ANSWER: AtomicBool = AtomicBool::new(false);
+/// Games were added while a lookup was going on, so it looks again when it's done.
+static AGAIN: AtomicBool = AtomicBool::new(false);
 const MAX_IMAGE_BYTES: usize = 20 * 1024 * 1024;
 const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "ico"];
 
@@ -34,6 +34,11 @@ pub fn artwork_dir(cache: &Path) -> PathBuf {
 fn is_local_path(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() > 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/')
+}
+
+/// Nothing is asked online until the player has made their choices on the welcome screen.
+fn may_ask(conn: &rusqlite::Connection) -> bool {
+    db::setting_bool(conn, "fetchArtwork", true) && (db::setting_bool(conn, "onboardingDone", false) || db::setting_bool(conn, "artworkChosen", false))
 }
 
 pub async fn cache_image(app: &AppHandle, url: &str) -> AppResult<Option<String>> {
@@ -63,9 +68,7 @@ pub async fn cache_image(app: &AppHandle, url: &str) -> AppResult<Option<String>
         return Ok(None);
     }
     let allowed = {
-        let conn = state.db.lock().unwrap();
-        // No network requests until the user has made their choices in first-run setup.
-        db::setting_bool(&conn, "fetchArtwork", true) && db::setting_bool(&conn, "onboardingDone", false)
+        may_ask(&state.db.lock().unwrap())
     };
     let key = hash(url);
     for ext in IMAGE_EXTS {
@@ -76,7 +79,7 @@ pub async fn cache_image(app: &AppHandle, url: &str) -> AppResult<Option<String>
     }
     let miss = dir.join(format!("{key}.miss"));
     if let Ok(m) = std::fs::metadata(&miss) {
-        let fresh = m.modified().ok().and_then(|t| t.elapsed().ok()).map(|e| e < Duration::from_secs(7 * 86400)).unwrap_or(false);
+        let fresh = m.modified().ok().and_then(|t| t.elapsed().ok()).map(|e| e < Duration::from_secs(86400)).unwrap_or(false);
         if fresh {
             return Ok(None);
         }
@@ -88,7 +91,7 @@ pub async fn cache_image(app: &AppHandle, url: &str) -> AppResult<Option<String>
     let resp = state.http.get(url).timeout(Duration::from_secs(20)).send().await?;
     if !resp.status().is_success() {
         // Only "it isn't there" is remembered, not a server that was busy.
-        if matches!(resp.status().as_u16(), 403 | 404 | 410) {
+        if matches!(resp.status().as_u16(), 404 | 410) {
             let _ = std::fs::write(&miss, b"");
         }
         return Ok(None);
@@ -402,23 +405,23 @@ fn ms_pegi_text(code: &str) -> String {
     .to_string()
 }
 
-/// Asks a shop and reads its answer; notes when there was none.
-async fn ask(req: reqwest::RequestBuilder) -> Option<serde_json::Value> {
+/// Asks a shop and reads its answer; sets `busy` when it was out of reach, so that isn't taken for a no.
+async fn ask(req: reqwest::RequestBuilder, busy: &AtomicBool) -> Option<serde_json::Value> {
     let resp = req.timeout(Duration::from_secs(15)).send().await;
-    let busy = match &resp {
+    let no_answer = match &resp {
         Ok(r) => matches!(r.status().as_u16(), 403 | 408 | 429 | 500..),
         Err(_) => true,
     };
-    if busy {
-        NO_ANSWER.store(true, Ordering::SeqCst);
+    if no_answer {
+        busy.store(true, Ordering::SeqCst);
         return None;
     }
     resp.ok()?.json().await.ok()
 }
 
-async fn steam_appdetails(http: &reqwest::Client, appid: &str) -> Option<Meta> {
+async fn steam_appdetails(http: &reqwest::Client, appid: &str, busy: &AtomicBool) -> Option<Meta> {
     let url = format!("https://store.steampowered.com/api/appdetails?appids={appid}&l=english");
-    let v = ask(http.get(url)).await?;
+    let v = ask(http.get(url), busy).await?;
     let data = v.get(appid)?.get("data")?;
     let first = |k: &str| data.get(k).and_then(|a| a.as_array()).and_then(|a| a.first()).and_then(|s| s.as_str()).map(|s| s.to_string());
     Some(Meta {
@@ -438,11 +441,12 @@ async fn steam_appdetails(http: &reqwest::Client, appid: &str) -> Option<Meta> {
     })
 }
 
-pub(crate) async fn steam_search(http: &reqwest::Client, title: &str) -> Option<String> {
+pub(crate) async fn steam_search(http: &reqwest::Client, title: &str, busy: &AtomicBool) -> Option<String> {
     let v = ask(
         http
             .get("https://store.steampowered.com/api/storesearch/")
             .query(&[("term", title), ("l", "english"), ("cc", "US")]),
+        busy,
     )
     .await?;
     let want = normalize_title(title);
@@ -460,7 +464,7 @@ struct Art {
 }
 
 /// Current artwork URLs for a Steam app; newer apps use hashed paths that cannot be guessed.
-async fn steam_assets(http: &reqwest::Client, appid: &str) -> Option<Art> {
+async fn steam_assets(http: &reqwest::Client, appid: &str, busy: &AtomicBool) -> Option<Art> {
     let id: u64 = appid.parse().ok()?;
     let input = serde_json::json!({
         "ids": [{ "appid": id }],
@@ -471,6 +475,7 @@ async fn steam_assets(http: &reqwest::Client, appid: &str) -> Option<Art> {
         http
             .get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/")
             .query(&[("input_json", input.to_string())]),
+        busy,
     )
     .await?;
     let a = v.get("response")?.get("store_items")?.as_array()?.first()?.get("assets")?;
@@ -569,22 +574,24 @@ fn ms_parse(p: &serde_json::Value) -> Option<MsProduct> {
 }
 
 /// Microsoft Store catalog entry for an installed package, by its exact package family name.
-async fn ms_by_pfn(http: &reqwest::Client, pfn: &str) -> Option<MsProduct> {
+async fn ms_by_pfn(http: &reqwest::Client, pfn: &str, busy: &AtomicBool) -> Option<MsProduct> {
     let v = ask(
         http
             .get("https://displaycatalog.mp.microsoft.com/v7.0/products/lookup")
             .query(&[("alternateId", "PackageFamilyName"), ("value", pfn), ("market", "GB"), ("languages", "en-GB"), ("fieldsTemplate", "details")]),
+        busy,
     )
     .await?;
     ms_parse(v.get("Products")?.as_array()?.first()?)
 }
 
 /// Microsoft Store catalog game whose title matches exactly (after normalisation).
-async fn ms_by_title(http: &reqwest::Client, title: &str) -> Option<MsProduct> {
+async fn ms_by_title(http: &reqwest::Client, title: &str, busy: &AtomicBool) -> Option<MsProduct> {
     let v = ask(
         http
             .get("https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest")
             .query(&[("market", "US"), ("languages", "en-US"), ("query", title), ("productFamilyNames", "Games")]),
+        busy,
     )
     .await?;
     let want = normalize_title(title);
@@ -598,6 +605,7 @@ async fn ms_by_title(http: &reqwest::Client, title: &str) -> Option<MsProduct> {
         http
             .get("https://displaycatalog.mp.microsoft.com/v7.0/products")
             .query(&[("bigIds", id.as_str()), ("market", "GB"), ("languages", "en-GB"), ("fieldsTemplate", "details")]),
+        busy,
     )
     .await?;
     ms_parse(v.get("Products")?.as_array()?.first()?)
@@ -636,7 +644,7 @@ pub fn epic_slug(title: &str) -> String {
 }
 
 /// The game's title logo from its public Epic Games Store product page, if it has a wordmark.
-async fn epic_logo(http: &reqwest::Client, title: &str) -> Option<String> {
+async fn epic_logo(http: &reqwest::Client, title: &str, busy: &AtomicBool) -> Option<String> {
     let slug = epic_slug(title);
     if slug.is_empty() {
         return None;
@@ -644,6 +652,7 @@ async fn epic_logo(http: &reqwest::Client, title: &str) -> Option<String> {
     let v = ask(
         http
             .get(format!("https://store-content-ipv4.ak.epicgames.com/api/en-US/content/products/{slug}")),
+        busy,
     )
     .await?;
     let pages = v.get("pages")?.as_array()?;
@@ -653,9 +662,9 @@ async fn epic_logo(http: &reqwest::Client, title: &str) -> Option<String> {
 }
 
 /// Steam's library logo for an app, if one exists at the standard location.
-async fn steam_logo(http: &reqwest::Client, appid: &str) -> Option<String> {
+async fn steam_logo(http: &reqwest::Client, appid: &str, busy: &AtomicBool) -> Option<String> {
     let url = format!("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/logo.png");
-    let r = http.get(&url).timeout(Duration::from_secs(15)).send().await.map_err(|_| NO_ANSWER.store(true, Ordering::SeqCst)).ok()?;
+    let r = http.get(&url).timeout(Duration::from_secs(15)).send().await.map_err(|_| busy.store(true, Ordering::SeqCst)).ok()?;
     let ok = r.status().is_success() && r.headers().get("content-type").and_then(|c| c.to_str().ok()).map(|c| c.starts_with("image/")).unwrap_or(false);
     ok.then_some(url)
 }
@@ -664,144 +673,335 @@ fn pfn_from_store_url(u: &str) -> Option<&str> {
     u.split("PFN=").nth(1).map(|s| s.split('&').next().unwrap_or(s)).filter(|s| !s.is_empty())
 }
 
+/// When the shops don't answer, it asks again after these many seconds instead of at the next start.
+const TRY_AGAIN: [u64; 4] = [15, 60, 300, 900];
+
 pub fn enrich_in_background(app: AppHandle) {
+    AGAIN.store(true, Ordering::SeqCst);
     if ENRICHING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::Builder::new()
-        .name("metadata".into())
-        .spawn(move || {
-            tauri::async_runtime::block_on(enrich(&app));
+    let looking = std::thread::Builder::new().name("metadata".into()).spawn(move || {
+        let mut tries = TRY_AGAIN.iter();
+        loop {
+            AGAIN.store(false, Ordering::SeqCst);
+            let all_answered = tauri::async_runtime::block_on(enrich(&app));
+            if all_answered {
+                tries = TRY_AGAIN.iter();
+            } else if let Some(secs) = tries.next() {
+                let until = std::time::Instant::now() + Duration::from_secs(*secs);
+                while std::time::Instant::now() < until && !AGAIN.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                continue;
+            }
+            if AGAIN.load(Ordering::SeqCst) {
+                continue;
+            }
             ENRICHING.store(false, Ordering::SeqCst);
-        })
-        .ok();
+            // Asked for in just this moment: go on, unless another lookup has begun.
+            if !AGAIN.load(Ordering::SeqCst) || ENRICHING.swap(true, Ordering::SeqCst) {
+                break;
+            }
+        }
+    });
+    if looking.is_err() {
+        ENRICHING.store(false, Ordering::SeqCst);
+    }
 }
 
-type Todo = (i64, String, String, String, Option<String>, bool, bool, bool);
+struct Todo {
+    id: i64,
+    source: String,
+    source_id: String,
+    title: String,
+    store_url: Option<String>,
+    has_cover: bool,
+    has_hero: bool,
+    has_logo: bool,
+}
 
-async fn enrich(app: &AppHandle) {
+/// New games, plus games still without a cover whose last lookup was a while ago; those without a cover first.
+fn to_look_up(conn: &rusqlite::Connection, retry_before: i64) -> rusqlite::Result<Vec<Todo>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, source, source_id, title, store_url, cover_url IS NOT NULL OR u_cover_url IS NOT NULL, hero_url IS NOT NULL, logo_url IS NOT NULL
+         FROM games
+         WHERE source != 'standalone' AND merged_into IS NULL
+           AND (metadata_fetched_at IS NULL
+                OR (cover_url IS NULL AND u_cover_url IS NULL AND metadata_fetched_at < ?1))
+         ORDER BY 6, installed DESC, imported_last_played DESC
+         LIMIT 400",
+    )?;
+    let rows = stmt.query_map([retry_before], |r| {
+        Ok(Todo { id: r.get(0)?, source: r.get(1)?, source_id: r.get(2)?, title: r.get(3)?, store_url: r.get(4)?, has_cover: r.get(5)?, has_hero: r.get(6)?, has_logo: r.get(7)? })
+    })?;
+    Ok(rows.filter_map(Result::ok).collect())
+}
+
+/// How many games are looked up side by side. The Microsoft Store and Steam's artwork answer in a fraction of a second.
+const SIDE_BY_SIDE: usize = 8;
+
+/// Finds pictures and details. Every cover comes first, side by side; Steam's slower details follow one by one.
+/// False when a shop didn't answer, so it's worth asking again.
+async fn enrich(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
-    let retry_before = now_ms() - 3 * 86_400_000;
-    let todo: Vec<Todo> = {
+    let todo = {
         let conn = state.db.lock().unwrap();
-        if !db::setting_bool(&conn, "fetchArtwork", true) || !db::setting_bool(&conn, "onboardingDone", false) {
-            return;
+        if !may_ask(&conn) {
+            return true;
         }
-        // New games, plus games still without a cover whose last lookup was a few days ago.
-        let mut stmt = match conn.prepare(
-            "SELECT id, source, source_id, title, store_url, cover_url IS NOT NULL OR u_cover_url IS NOT NULL, hero_url IS NOT NULL,
-                    logo_url IS NOT NULL
-             FROM games
-             WHERE source != 'standalone' AND merged_into IS NULL
-               AND (metadata_fetched_at IS NULL
-                    OR (cover_url IS NULL AND u_cover_url IS NULL AND metadata_fetched_at < ?1))
-             LIMIT 400",
-        ) {
-            Ok(s) => s,
-            Err(_) => return,
-        };
-        stmt.query_map([retry_before], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))
-            .map(|it| it.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+        to_look_up(&conn, now_ms() - 3 * 86_400_000).unwrap_or_else(|e| {
+            log::error!("couldn't list the games to look up: {e}");
+            vec![]
+        })
     };
-    let (mut changed, mut unanswered) = (0, 0);
-    for (id, source, source_id, title, store_url, has_cover, has_hero, has_logo) in todo {
-        // Turned off while it was going on: nothing more is asked.
-        if !db::setting_bool(&state.db.lock().unwrap(), "fetchArtwork", true) {
+    let gate = std::sync::Arc::new(Semaphore::new(SIDE_BY_SIDE));
+    let silent = std::sync::Arc::new(AtomicUsize::new(0));
+    let mut looking = vec![];
+    for g in todo {
+        let (app, gate, silent) = (app.clone(), gate.clone(), silent.clone());
+        looking.push(tauri::async_runtime::spawn(async move {
+            let _permit = gate.acquire().await.ok()?;
+            // Nobody answers: the rest waits too. And turned off meanwhile, nothing more is asked.
+            if silent.load(Ordering::SeqCst) >= SIDE_BY_SIDE || !may_ask(&app.state::<AppState>().db.lock().unwrap()) {
+                return None;
+            }
+            let (answered, details) = pictures(&app, &g).await;
+            if answered {
+                silent.store(0, Ordering::SeqCst);
+            } else {
+                silent.fetch_add(1, Ordering::SeqCst);
+            }
+            Some((g.id, answered, details))
+        }));
+    }
+    let (mut all_answered, mut details) = (true, vec![]);
+    for l in looking {
+        match l.await.ok().flatten() {
+            Some((id, answered, Some(appid))) => {
+                all_answered &= answered;
+                details.push((id, appid, answered));
+            }
+            Some((_, answered, None)) => all_answered &= answered,
+            None => all_answered = false,
+        }
+    }
+    changed(app, true);
+
+    let mut unanswered = 0;
+    for (id, appid, had_pictures) in details {
+        // New games are waiting for their covers, which matter more than these details.
+        if AGAIN.load(Ordering::SeqCst) || !may_ask(&state.db.lock().unwrap()) {
             break;
         }
-        NO_ANSWER.store(false, Ordering::SeqCst);
-        let http = &state.http;
-        let mut meta: Option<Meta> = None;
-        let mut art = Art::default();
-
-        if source == "steam" {
-            meta = steam_appdetails(http, &source_id).await;
-            if !has_cover || !has_hero {
-                if let Some(a) = steam_assets(http, &source_id).await {
-                    art = a;
-                }
+        let busy = AtomicBool::new(false);
+        let meta = steam_appdetails(&state.http, &appid, &busy).await;
+        let answered = !busy.load(Ordering::SeqCst);
+        {
+            let conn = state.db.lock().unwrap();
+            if let Some(m) = &meta {
+                save_meta(&conn, id, m);
             }
-            if !has_logo {
-                art.logo = steam_logo(http, &source_id).await;
-            }
-        } else {
-            // Xbox games: exact package match. Others: exact title match in the Microsoft Store.
-            let ms = match store_url.as_deref().and_then(pfn_from_store_url) {
-                Some(pfn) if source == "xbox" => ms_by_pfn(http, pfn).await,
-                _ => None,
-            };
-            let ms = match ms {
-                Some(m) => Some(m),
-                None => ms_by_title(http, &title).await,
-            };
-            if let Some(m) = ms {
-                art = m.art;
-                meta = Some(m.meta);
-            } else if let Some(appid) = steam_search(http, &title).await {
-                tokio::time::sleep(Duration::from_millis(1200)).await;
-                meta = steam_appdetails(http, &appid).await;
-                if let Some(a) = steam_assets(http, &appid).await {
-                    art = a;
-                }
-                if !has_logo {
-                    art.logo = steam_logo(http, &appid).await;
-                }
-            }
-            if !has_logo && art.logo.is_none() {
-                art.logo = epic_logo(http, &title).await;
+            if answered && had_pictures {
+                looked_up(&conn, id);
             }
         }
-
-        let conn = state.db.lock().unwrap();
-        if let Some(m) = meta {
-            let genres = if m.genres.is_empty() { None } else { serde_json::to_string(&m.genres).ok() };
-            let pegi_desc = if m.pegi_descriptors.is_empty() { None } else { Some(m.pegi_descriptors.join("\n")) };
-            let _ = conn.execute(
-                "UPDATE games SET trailer_url = COALESCE(?1, trailer_url), trailer_poster = COALESCE(?2, trailer_poster),
-                   pegi_rating = COALESCE(?3, pegi_rating), pegi_descriptors = COALESCE(?4, pegi_descriptors) WHERE id = ?5",
-                rusqlite::params![m.trailer, m.trailer_poster, m.pegi, pegi_desc, id],
-            );
-            let _ = conn.execute(
-                "UPDATE games SET developer = COALESCE(developer, ?1), publisher = COALESCE(publisher, ?2),
-                   genres = COALESCE(genres, ?3), release_date = COALESCE(release_date, ?4),
-                   description = COALESCE(description, ?5) WHERE id = ?6",
-                rusqlite::params![m.developer, m.publisher, genres, m.release, m.description, id],
-            );
-            changed += 1;
+        if meta.is_some() {
+            changed(app, false);
         }
-        if art.cover.is_some() || art.hero.is_some() || art.logo.is_some() {
-            // Never overwrite artwork that is already set (local files or the user's own picks).
-            let _ = conn.execute(
-                "UPDATE games SET cover_url = COALESCE(cover_url, ?1), hero_url = COALESCE(hero_url, ?2), logo_url = COALESCE(logo_url, ?3) WHERE id = ?4",
-                rusqlite::params![art.cover, art.hero, art.logo, id],
-            );
-            changed += 1;
-        }
-        let answered = !NO_ANSWER.load(Ordering::SeqCst);
-        if answered {
-            let _ = conn.execute("UPDATE games SET metadata_fetched_at = ?1 WHERE id = ?2", rusqlite::params![now_ms(), id]);
-        }
-        drop(conn);
         unanswered = if answered { 0 } else { unanswered + 1 };
-        // The rest, and those without an answer, get their turn after the next scan.
+        all_answered &= answered;
         if unanswered >= 3 {
-            log::info!("the shops don't answer right now so pictures and details wait");
+            log::info!("Steam doesn't answer right now so details wait");
             break;
         }
-        if changed > 0 && changed % 10 == 0 {
-            let _ = app.emit(crate::scanner::EV_LIBRARY, ());
-        }
-        // Steam takes about 200 questions in five minutes.
+        // Steam takes about 200 of these questions in five minutes.
         tokio::time::sleep(Duration::from_millis(1500)).await;
     }
-    if changed > 0 {
-        let _ = app.emit(crate::scanner::EV_LIBRARY, ());
+    changed(app, true);
+    all_answered
+}
+
+/// Finds one game's pictures and saves them. Returns whether every shop answered, and the Steam app that has its details.
+async fn pictures(app: &AppHandle, g: &Todo) -> (bool, Option<String>) {
+    let state = app.state::<AppState>();
+    let http = &state.http;
+    let busy = AtomicBool::new(false);
+    let (mut art, mut meta, mut steam) = (Art::default(), None, None);
+    if g.source == "steam" {
+        if !g.has_cover || !g.has_hero {
+            art = steam_assets(http, &g.source_id, &busy).await.unwrap_or_default();
+        }
+        steam = Some(g.source_id.clone());
+    } else {
+        // Xbox games: exact package match. Others: exact title match in the Microsoft Store, then on Steam.
+        let mut ms = match g.store_url.as_deref().and_then(pfn_from_store_url) {
+            Some(pfn) if g.source == "xbox" => ms_by_pfn(http, pfn, &busy).await,
+            _ => None,
+        };
+        if ms.is_none() {
+            ms = ms_by_title(http, &g.title, &busy).await;
+        }
+        if let Some(m) = ms {
+            art = m.art;
+            meta = Some(m.meta);
+        }
+        if art.cover.is_none() && !g.has_cover {
+            if let Some(appid) = steam_search(http, &g.title, &busy).await {
+                if let Some(a) = steam_assets(http, &appid, &busy).await {
+                    art = Art { cover: a.cover, hero: art.hero.or(a.hero), logo: None };
+                }
+                if meta.is_none() {
+                    steam = Some(appid);
+                }
+            }
+        }
     }
+    // Downloaded before it's announced, so a cover is there the moment its card asks for it.
+    if let Some(cover) = art.cover.as_deref().filter(|_| !g.has_cover) {
+        if cache_image(app, cover).await.is_err() {
+            busy.store(true, Ordering::SeqCst);
+        }
+    }
+    {
+        let conn = state.db.lock().unwrap();
+        save_art(&conn, g.id, &art);
+        if let Some(m) = &meta {
+            save_meta(&conn, g.id, m);
+        }
+    }
+    if art.cover.is_some() || art.hero.is_some() || meta.is_some() {
+        changed(app, false);
+    }
+    // The logo is the least of it, so it never holds the cover up.
+    if !g.has_logo {
+        let logo = match &steam {
+            Some(appid) => steam_logo(http, appid, &busy).await,
+            None => None,
+        };
+        let logo = match logo {
+            None if g.source != "steam" => epic_logo(http, &g.title, &busy).await,
+            l => l,
+        };
+        if logo.is_some() {
+            save_art(&state.db.lock().unwrap(), g.id, &Art { logo, ..Default::default() });
+            changed(app, false);
+        }
+    }
+    let answered = !busy.load(Ordering::SeqCst);
+    if answered && steam.is_none() {
+        looked_up(&state.db.lock().unwrap(), g.id);
+    }
+    (answered, steam)
+}
+
+fn looked_up(conn: &rusqlite::Connection, id: i64) {
+    let _ = conn.execute("UPDATE games SET metadata_fetched_at = ?1 WHERE id = ?2", rusqlite::params![now_ms(), id]);
+}
+
+/// Never overwrites artwork that's already there (local files or the player's own picks).
+fn save_art(conn: &rusqlite::Connection, id: i64, art: &Art) {
+    let _ = conn.execute(
+        "UPDATE games SET cover_url = COALESCE(cover_url, ?1), hero_url = COALESCE(hero_url, ?2), logo_url = COALESCE(logo_url, ?3) WHERE id = ?4",
+        rusqlite::params![art.cover, art.hero, art.logo, id],
+    );
+}
+
+fn save_meta(conn: &rusqlite::Connection, id: i64, m: &Meta) {
+    let genres = if m.genres.is_empty() { None } else { serde_json::to_string(&m.genres).ok() };
+    let pegi_desc = if m.pegi_descriptors.is_empty() { None } else { Some(m.pegi_descriptors.join("\n")) };
+    let _ = conn.execute(
+        "UPDATE games SET trailer_url = COALESCE(?1, trailer_url), trailer_poster = COALESCE(?2, trailer_poster),
+           pegi_rating = COALESCE(?3, pegi_rating), pegi_descriptors = COALESCE(?4, pegi_descriptors),
+           developer = COALESCE(developer, ?5), publisher = COALESCE(publisher, ?6), genres = COALESCE(genres, ?7),
+           release_date = COALESCE(release_date, ?8), description = COALESCE(description, ?9) WHERE id = ?10",
+        rusqlite::params![m.trailer, m.trailer_poster, m.pegi, pegi_desc, m.developer, m.publisher, genres, m.release, m.description, id],
+    );
+}
+
+/// Tells the window there's something new to show: a few times a second at most, and always at the end.
+fn changed(app: &AppHandle, end: bool) {
+    static TOLD: AtomicI64 = AtomicI64::new(0);
+    static WAITING: AtomicBool = AtomicBool::new(false);
+    let now = now_ms();
+    let due = now - TOLD.load(Ordering::SeqCst) >= 300;
+    if end && !WAITING.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    if !end && !due {
+        WAITING.store(true, Ordering::SeqCst);
+        return;
+    }
+    WAITING.store(false, Ordering::SeqCst);
+    TOLD.store(now, Ordering::SeqCst);
+    let _ = app.emit(crate::scanner::EV_LIBRARY, ());
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn library() -> rusqlite::Connection {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::migrate(&conn).unwrap();
+        for (i, (source, title, cover)) in [("steam", "Has one", Some("C:/a.jpg")), ("epic", "Fortnite", None), ("riot", "VALORANT", None)].iter().enumerate() {
+            conn.execute(
+                "INSERT INTO games (source, source_id, title, added_at, last_seen_at, cover_url) VALUES (?1, ?2, ?3, 0, 0, ?4)",
+                rusqlite::params![source, i.to_string(), title, cover],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn asks_only_after_the_choices_are_made() {
+        let conn = library();
+        assert!(!may_ask(&conn), "nothing before the welcome screen's choices");
+        db::set_setting(&conn, "artworkChosen", &true.into()).unwrap();
+        assert!(may_ask(&conn), "covers come in while the welcome screen looks for games");
+        db::set_setting(&conn, "fetchArtwork", &false.into()).unwrap();
+        assert!(!may_ask(&conn), "turned off stays off");
+    }
+
+    #[test]
+    fn games_without_a_cover_come_first_and_are_asked_for_once() {
+        let conn = library();
+        let todo = to_look_up(&conn, 0).unwrap();
+        assert_eq!(todo.iter().map(|g| g.has_cover).collect::<Vec<_>>(), [false, false, true]);
+        let id = todo[0].id;
+        save_art(&conn, id, &Art { cover: Some("https://x/c".into()), ..Default::default() });
+        // A cover that's there is never replaced.
+        save_art(&conn, id, &Art { cover: Some("https://x/other".into()), hero: Some("https://x/h".into()), logo: None });
+        let row: (String, String) = conn.query_row("SELECT cover_url, hero_url FROM games WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(row, ("https://x/c".into(), "https://x/h".into()));
+        looked_up(&conn, id);
+        assert!(!to_look_up(&conn, 0).unwrap().iter().any(|g| g.id == id));
+    }
+
+    /// Asks the real shops: cargo test --lib covers_of_real_games -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn covers_of_real_games() {
+        let http = reqwest::Client::new();
+        let titles = ["Fall Guys", "Fortnite", "Rocket League®", "VALORANT", "League of Legends", "Teamfight Tactics", "Minecraft Launcher", "Aimlabs"];
+        let at = std::time::Instant::now();
+        let found = tauri::async_runtime::block_on(async {
+            let mut all = vec![];
+            for t in titles {
+                let http = http.clone();
+                all.push(tauri::async_runtime::spawn(async move { (t, ms_by_title(&http, t, &AtomicBool::new(false)).await.and_then(|m| m.art.cover)) }));
+            }
+            let mut out = vec![];
+            for a in all {
+                out.push(a.await.unwrap());
+            }
+            out
+        });
+        println!("{:?} for {found:#?}", at.elapsed());
+        assert!(found.iter().all(|f| f.1.is_some()));
+    }
+
     #[test]
     fn cuts_logos_out_of_black() {
         // 12×12 black RGB image with a 2×2 white block and one dim red pixel.

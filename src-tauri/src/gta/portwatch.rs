@@ -326,7 +326,7 @@ async fn readme_art(http: &reqwest::Client, repo: &str) -> Vec<String> {
             continue;
         }
         let Ok(text) = r.text().await else { break };
-        for c in IMG.captures_iter(&text[..text.len().min(400_000)]) {
+        for c in IMG.captures_iter(&text[..text.floor_char_boundary(400_000)]) {
             let src = c.get(1).or_else(|| c.get(2)).map(|m| m.as_str()).unwrap_or("");
             if let Some(u) = resolve(repo, src) {
                 if !art.contains(&u) {

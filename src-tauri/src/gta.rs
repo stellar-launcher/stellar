@@ -168,6 +168,9 @@ pub struct Catalog {
     pub version: u32,
     pub updated: String,
     pub projects: Vec<Project>,
+    /// Builds with no download any more: offered to nobody new, still there for those who have them.
+    #[serde(default, skip_serializing)]
+    pub retired: Vec<Project>,
     #[serde(default)]
     pub mods: Vec<CatalogMod>,
     /// Driver versions known to crash builds, for the health check before Play.
@@ -262,6 +265,9 @@ pub struct Project {
     #[serde(default)]
     pub setup: Option<Cmd>,
     pub launch: Cmd,
+    /// Starts the game itself where `launch` opens the build's own launcher. Stellar before 1.0.2 only knows `launch`.
+    #[serde(default)]
+    pub direct: Option<Cmd>,
     #[serde(default)]
     pub companion: Option<Cmd>,
     #[serde(default)]
@@ -329,7 +335,27 @@ pub struct CatalogMod {
 }
 
 pub fn bundled_catalog() -> Catalog {
-    serde_json::from_str(BUNDLED_CATALOG).expect("bundled GTA VI catalog is valid JSON")
+    let mut c: Catalog = serde_json::from_str(BUNDLED_CATALOG).expect("bundled GTA VI catalog is valid JSON");
+    // Saves, settings and play tracking still have to know a retired build.
+    c.projects.extend(c.retired.iter().cloned());
+    c.start_directly();
+    c
+}
+
+impl Catalog {
+    /// Takes out the retired builds the player doesn't have.
+    fn drop_retired(&mut self, have: impl Fn(&str) -> bool) {
+        let retired = &self.retired;
+        self.projects.retain(|p| have(&p.id) || !retired.iter().any(|r| r.id == p.id));
+    }
+
+    fn start_directly(&mut self) {
+        for p in &mut self.projects {
+            if let Some(d) = p.direct.take() {
+                p.launch = d;
+            }
+        }
+    }
 }
 
 async fn catalog(app: &AppHandle) -> (Catalog, &'static str) {
@@ -349,6 +375,7 @@ async fn catalog(app: &AppHandle) -> (Catalog, &'static str) {
     };
     let (mut cat, source) = match remote {
         Some(mut r) if r.version == bundled.version && r.updated > bundled.updated && !r.projects.is_empty() => {
+            r.start_directly();
             // An online catalog without icons keeps the ones Stellar ships with.
             for p in r.projects.iter_mut().filter(|p| p.icon.is_none()) {
                 p.icon = bundled.projects.iter().find(|b| b.id == p.id).and_then(|b| b.icon.clone());
@@ -377,7 +404,12 @@ async fn catalog(app: &AppHandle) -> (Catalog, &'static str) {
             }
             (r, "online")
         }
-        _ => (bundled, "bundled"),
+        _ => {
+            let mut b = bundled;
+            let have = load_state(app).installed;
+            b.drop_retired(|id| have.contains_key(id));
+            (b, "bundled")
+        }
     };
     // The player's own builds come last, and can never stand in for a catalog one.
     let own: Vec<Project> = load_state(app).custom.into_iter().filter(|c| c.custom && !cat.projects.iter().any(|p| p.id == c.id)).collect();
@@ -397,7 +429,9 @@ pub mod portwatch;
 pub mod rollback;
 pub mod launchers;
 pub mod multiplayer;
+pub mod options;
 mod savefix;
+pub mod story;
 mod swap;
 pub mod saves;
 #[cfg(test)]
@@ -509,6 +543,8 @@ pub struct Installed {
     pub launches: i64,
     pub extra_args: String,
     pub env: BTreeMap<String, String>,
+    /// The hub settings this build has its own value for, by file and key (options.rs).
+    pub own: BTreeMap<String, String>,
     /// The last few sessions, newest first: frame rate, length and how each ended.
     pub sessions: Vec<doctor::SessionStat>,
     /// The version the last update replaced, kept for going back to it.
@@ -537,6 +573,9 @@ pub struct HubState {
     pub mp_servers: Vec<multiplayer::SavedServer>,
     /// The name the player goes by on ReVIvedMP servers joined from Stellar.
     pub mp_name: String,
+    /// Setting profiles, and how each build was set before the last one was used (options/profiles.rs).
+    pub profiles: Vec<options::profiles::Profile>,
+    pub profile_before: BTreeMap<String, options::profiles::Profile>,
     /// FasterMP is only in the game when a server is joined: Stellar added it for multiplayer.
     pub online_only: bool,
 }
@@ -1178,7 +1217,7 @@ async fn releases_from_web(app: &AppHandle, repo: &str, known: &[Release]) -> Ap
                     if assets.iter().any(|a: &ReleaseAsset| a.name == name) {
                         continue;
                     }
-                    let rest = &chunk[end..chunk.len().min(end + 4000)];
+                    let rest = &chunk[end..chunk.floor_char_boundary(end + 4000)];
                     assets.push(ReleaseAsset {
                         url: format!("https://github.com/{repo}/releases/download/{tag}/{}", &chunk[..end]),
                         size: parse_size(rest),
@@ -2117,23 +2156,7 @@ pub struct InstallResult {
 pub async fn gta_install(app: AppHandle, id: String, tag: Option<String>) -> AppResult<InstallResult> {
     let (_guard, cancel) = claim(&id)?;
     let _ = app.emit(EV_CHANGED, &id);
-    let mut res = install_inner(&app, &id, tag, &cancel).await;
-    // A first install brings the shaders American's Launcher already built, so the first start doesn't recompile them.
-    let dir = res.is_ok().then(|| load_state(&app).installed.get(&id).map(|i| i.dir.clone())).flatten();
-    if let Some(dir) = dir {
-        if let Some(from) = americas_cache(&id) {
-            let to = Path::new(&dir).join("cache");
-            if dir_size(&to) < 100 * 1_048_576 {
-                let (app2, id2, c2) = (app.clone(), id.clone(), cancel.clone());
-                let copied = tauri::async_runtime::spawn_blocking(move || copy_cache(&app2, &id2, &from, &to, &c2)).await;
-                if let Ok(Ok((n, _))) = copied {
-                    let _ = update_state(&app, |s| log_history(s, &id, "setup", format!("Shaders brought over ({} MB)", n / 1_048_576)));
-                } else if cancel.load(Ordering::Relaxed) {
-                    res = Err(AppError::msg("cancelled"));
-                }
-            }
-        }
-    }
+    let res = install_inner(&app, &id, tag, &cancel).await;
     match &res {
         Ok(r) => progress(&app, &id, "done", 0, 0, Some(r.version.clone())),
         Err(e) if e.0 == "cancelled" => progress(&app, &id, "cancelled", 0, 0, None),
@@ -2230,7 +2253,8 @@ async fn install_inner(app: &AppHandle, id: &str, tag: Option<String>, cancel: &
 
     let was_in = theirs.clone().unwrap_or_else(|| target.clone());
     let mut preserve = keep_list(&p, &st.settings, &was_in, previous.as_ref());
-    preserve.extend(portwatch::kept_beside(&st, &was_in));
+    // As they are now: a mod can have been added while this downloaded.
+    preserve.extend(portwatch::kept_beside(&load_state(app), &was_in));
     // An update to another version keeps the one it replaces, for going back in one click.
     let keep_prev = theirs.is_none() && previous.as_ref().filter(|i| !i.version.is_empty() && i.version != r.tag).is_some();
     let prev_folder = keep_prev.then(|| rollback::prev_dir(&target)).flatten();
@@ -2271,7 +2295,7 @@ async fn install_inner(app: &AppHandle, id: &str, tag: Option<String>, cancel: &
                 let moved = move_path(&f, &dest);
                 let _ = std::fs::remove_dir_all(&tmp);
                 moved.map_err(|e| AppError::msg(format!("Couldn't replace {} so check it isn't still running ({e})", dest.display())))?;
-                (dest, kept)
+                (dest, kept.filter(|(st, _)| rollback::settle(st)))
             } else {
                 let dest = target2.join(&asset_name);
                 let kept = prev_store2.as_ref().and_then(|st| rollback::keep_file(&dest, st).map(|b| (st.clone(), b)));
@@ -2282,7 +2306,7 @@ async fn install_inner(app: &AppHandle, id: &str, tag: Option<String>, cancel: &
                     let _ = std::fs::remove_file(&tmp);
                     return Err(AppError::msg(format!("Couldn't replace {} so check it isn't still running ({e})", dest.display())));
                 }
-                (dest, kept)
+                (dest, kept.filter(|(st, _)| rollback::settle(st)))
             };
             return Ok((vec![out.0.to_string_lossy().into_owned()], out.1));
         }
@@ -3387,10 +3411,15 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
     quiet_recommend_prompt(&id, &i.dir);
     let ctx = Ctx::new(&st.settings, Some(&i.dir));
     let cwd = PathBuf::from(&i.dir);
+    let mut i = i;
+    // 1.0.1 could note a 1 here, where VODKA wants the file Stellar starts it with.
+    if id == "vodka" && i.env.get("LARP_MFG_UNLOCKER").is_some_and(|v| v == "1") {
+        i.env.remove("LARP_MFG_UNLOCKER");
+    }
     let mut cmd = build_cmd(&p.launch, &ctx, &cwd, &i.extra_args, &i.env);
     script_allowed(&cmd)?;
     // The hub's settings that a build's script only takes as launch variables; the player's own win.
-    for (k, v) in gamecfg::launch_env(&id, &st.settings) {
+    for (k, v) in gamecfg::launch_env(&id, &st.settings, &i) {
         if !i.env.contains_key(&k) {
             cmd.env(k, v);
         }
@@ -3425,7 +3454,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
         .map_err(|e| AppError::msg(format!("Couldn't put your save in place so {} didn't start ({e})", p.name)))?;
     // The hub's game settings, in the files this build reads, and the data folder it's told to use.
     let data = save_roots(&st, &p).into_iter().next();
-    gamecfg::apply(&id, Path::new(&i.dir), data.as_deref(), &st.settings);
+    gamecfg::apply(&id, Path::new(&i.dir), data.as_deref(), &st.settings, &i.own);
     cmd.envs(multiplayer::before_start(&app, &id, server.as_ref()).await?);
     let mut child = cmd.spawn().map_err(|e| AppError::msg(format!("Couldn't start {}: {e}", p.name)))?;
     if let Some(input) = child.stdin.take() {
@@ -3465,7 +3494,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
         let dirs = play_dirs(&app);
         let (app3, name3, notify_ready) = (app.clone(), p.name.clone(), st.settings.notify_ready);
         let (game_icon, icon_dir) = (st.settings.game_icon, hub_dir(&app));
-        let mut window_mode = st.settings.window_mode.clone();
+        let mut window_mode = options::window_mode(&st.settings, &i);
         // A build that opens its own launcher: that window isn't the game.
         let launcher_pid = p.launch.launcher.then(|| child.id());
         let root_pid = child.id();
@@ -3574,7 +3603,8 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
                 }
                 // "Full screen", also when it's changed while the game runs.
                 if tick.is_multiple_of(4) {
-                    let now = load_state(&app3).settings.window_mode;
+                    let now = load_state(&app3);
+                    let now = now.installed.get(&id3).map(|i| options::window_mode(&now.settings, i)).unwrap_or(now.settings.window_mode);
                     if now != window_mode {
                         if now != "fullscreen" {
                             filled.drain().for_each(|(w, was)| extras::unfill_screen(w, was));
@@ -3722,7 +3752,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
 
 /// LarpCity 1.3.1+ asks at every start about recommended settings until "Never ask"; Stellar answers it once.
 fn quiet_recommend_prompt(id: &str, dir: &str) {
-    let Some((path, spaced)) = config_file(id, "menu", Some(dir)) else { return };
+    let Some((path, spaced)) = config_file(id, "menu", Some(dir), None) else { return };
     if read_kv(&path).get("recommend_prompt").map(|v| v == "done").unwrap_or(false) {
         return;
     }
@@ -4344,11 +4374,6 @@ fn copy_cache(app: &AppHandle, id: &str, from: &Path, to: &Path, cancel: &Atomic
     Ok((copied, skipped))
 }
 
-/// Where American's Launcher keeps built shaders for this build, when it has a useful amount.
-fn americas_cache(id: &str) -> Option<PathBuf> {
-    americas_builds().into_iter().find(|(p, _, _)| p == id).map(|(_, d, _)| d.join("cache")).filter(|c| dir_size(c) > 200 * 1_048_576)
-}
-
 /// Copies American's Launcher's built shaders into Stellar's copy of the build so its first start doesn't recompile.
 #[tauri::command]
 pub async fn gta_import_cache(app: AppHandle, id: String) -> AppResult<u64> {
@@ -4493,6 +4518,9 @@ pub fn play_from_library(app: &AppHandle) -> AppResult<()> {
     tauri::async_runtime::spawn(async move {
         if let Err(e) = gta_launch(app2.clone(), id.clone()).await {
             crate::notifications::notify(&app2, "launch", "GTA VI didn't start", &e.0, Some("/gta6"));
+            if let Some(game) = gta_library_id(app2.clone()) {
+                crate::launcher::start_failed(&app2, game, &e.0);
+            }
         }
     });
     Ok(())
@@ -4501,14 +4529,17 @@ pub fn play_from_library(app: &AppHandle) -> AppResult<()> {
 // ================================================================== a build's own settings files
 
 /// The settings files Stellar may edit for a build, by short name, touching only `key = value` lines.
-fn config_file(id: &str, which: &str, install: Option<&str>) -> Option<(PathBuf, bool)> {
+fn config_file(id: &str, which: &str, install: Option<&str>, data: Option<&Path>) -> Option<(PathBuf, bool)> {
     let cnf = matches!(id, "larpcity" | "larp-amd" | "cnf");
     let inst = install.map(PathBuf::from);
     // The bool says whether the file uses spaced "key = value" (ini) or "KEY=value" (env) lines.
     match (which, cnf) {
         ("options", true) => Some((inst?.join("options.ini"), true)),
-        ("settings", true) => Some((inst?.join("data").join(GAME_TITLE).join("settings.ini"), true)),
-        ("menu", true) => Some((inst?.join("data").join(GAME_TITLE).join("menu_style.ini"), true)),
+        ("settings", _) if gamecfg::larp_family(id) => Some((gamecfg::larp_data(id, &inst?, data).join("settings.ini"), true)),
+        ("menu", _) if gamecfg::larp_family(id) => Some((gamecfg::larp_data(id, &inst?, data).join("menu_style.ini"), true)),
+        ("launcher" | "overlay", _) if id == "revictory" => Some((gamecfg::local().join("revictory").join(format!("{which}.txt")), false)),
+        ("lmb", _) if id == "larp-more-better" => Some((inst?.join("lmb.toml"), true)),
+        ("foxhound", _) if id == "foxhound" => Some((gamecfg::local().join("foxhound").join("launcher.ini"), false)),
         ("userenv", true) => Some((inst?.join("user.env"), false)),
         ("darner", _) if id == "darner" => {
             let local = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
@@ -4551,16 +4582,35 @@ fn write_kv(path: &Path, key: &str, value: Option<&str>, spaced: bool) -> AppRes
 pub fn gta_build_config(app: AppHandle, id: String) -> AppResult<BTreeMap<String, BTreeMap<String, String>>> {
     let st = load_state(&app);
     let install = st.installed.get(&id).map(|i| i.dir.clone());
+    let data = data_of(&st, &id);
     let mut out = BTreeMap::new();
     for which in ["options", "settings", "menu", "userenv", "darner", "justcity"] {
-        if let Some((path, _)) = config_file(&id, which, install.as_deref()) {
+        if let Some((path, _)) = config_file(&id, which, install.as_deref(), data.as_deref()) {
             out.insert(which.to_string(), read_kv(&path));
         }
     }
+    options::show_winners(&id, &mut out);
     if let Some(i) = st.installed.get(&id) {
         out.insert("env".into(), i.env.clone());
     }
     Ok(out)
+}
+
+/// The data folder a build is started with.
+fn data_of(st: &HubState, id: &str) -> Option<PathBuf> {
+    let p = bundled_catalog().projects.into_iter().chain(st.custom.iter().cloned()).find(|p| p.id == id)?;
+    save_roots(st, &p).into_iter().next()
+}
+
+/// A build's files are left alone while it plays or changes.
+fn may_write(id: &str) -> AppResult<()> {
+    if RUNNING.lock().unwrap().contains_key(id) {
+        return Err(AppError::msg("Close the game first as it reads these when it starts"));
+    }
+    if BUSY.lock().unwrap().contains_key(id) {
+        return Err(AppError::msg("The build is being changed so wait for it to finish first"));
+    }
+    Ok(())
 }
 
 /// Sets one value in a build's settings (none removes it, so the build uses its own default).
@@ -4574,8 +4624,8 @@ pub fn gta_build_config_set(app: AppHandle, id: String, file: String, key: Strin
             return Err(AppError::msg("Invalid value"));
         }
     }
-    if RUNNING.lock().unwrap().contains_key(&id) && file != "env" {
-        return Err(AppError::msg("Close the game first as it reads these when it starts"));
+    if file != "env" {
+        may_write(&id)?;
     }
     if file == "env" {
         return update_state(&app, |s| {
@@ -4589,11 +4639,14 @@ pub fn gta_build_config_set(app: AppHandle, id: String, file: String, key: Strin
     }
     let st = load_state(&app);
     let install = st.installed.get(&id).map(|i| i.dir.clone());
-    let (path, spaced) = config_file(&id, &file, install.as_deref()).ok_or_else(|| AppError::msg("This build doesn't have that settings file"))?;
+    let data = data_of(&st, &id);
+    let (path, spaced) = config_file(&id, &file, install.as_deref(), data.as_deref()).ok_or_else(|| AppError::msg("This build doesn't have that settings file"))?;
     // The game's settings file keeps its options under [picture].
     let section = (file == "settings").then_some("picture");
+    // Its lines are explained above them, so one that goes back to the build's own stays and says default.
+    let value = value.or_else(|| (file == "settings" && read_kv(&path).contains_key(&key)).then(|| "default".to_string()));
     gamecfg::set_line(&path, section, &key, value.as_deref(), spaced, false)?;
-    Ok(())
+    options::clear_winner(&id, install.as_deref().unwrap_or_default(), data.as_deref(), &file, &key)
 }
 
 // ================================================================== mods
@@ -4681,6 +4734,9 @@ async fn known_mod_dir(app: &AppHandle, dir: &str) -> AppResult<PathBuf> {
     let (d, ids) = mod_dirs(app).await.into_iter().find(|(d, _)| norm(d) == norm(Path::new(dir))).ok_or_else(|| AppError::msg("That mods folder isn't one Stellar knows about"))?;
     if ids.iter().any(|id| RUNNING.lock().unwrap().contains_key(id)) {
         return Err(AppError::msg("Stop the game first since a build using these mods is running"));
+    }
+    if ids.iter().any(|id| BUSY.lock().unwrap().contains_key(id)) {
+        return Err(AppError::msg("A build using these mods is being changed so wait for it to finish first"));
     }
     Ok(d)
 }
@@ -5087,6 +5143,17 @@ mod tests {
     }
 
     #[test]
+    fn a_retired_build_stays_only_with_those_who_have_it() {
+        let listed = |c: &Catalog| c.projects.iter().any(|p| p.id == "minixs");
+        let mut theirs = bundled_catalog();
+        theirs.drop_retired(|id| id == "minixs");
+        assert!(listed(&theirs));
+        let mut new = bundled_catalog();
+        new.drop_retired(|_| false);
+        assert!(!listed(&new) && new.projects.iter().any(|p| p.id == "larpcity"));
+    }
+
+    #[test]
     fn bundled_catalog_is_valid() {
         let c = bundled_catalog();
         assert!(c.projects.len() >= 5);
@@ -5113,6 +5180,12 @@ mod tests {
         assert_eq!(pick_asset(get("kilo-nvidia"), &r, "nvidia").unwrap().name, "kilo-nvidia-landing11-win64.zip");
         let r = rel("v0.3.5", true, &["OldWolf-rx580-simo.zip"]);
         assert_eq!(pick_asset(get("victory-rx580"), &r, "amd").unwrap().name, "OldWolf-rx580-simo.zip");
+        let r = rel("v0.8.1", false, &["LarpMoreBetter-0.8.1-dropin-from-0.8.0.zip", "LarpMoreBetter-0.8.1.SHA256SUMS.txt", "LarpMoreBetter-0.8.1.zip"]);
+        assert_eq!(pick_asset(get("larp-more-better"), &r, "nvidia").unwrap().name, "LarpMoreBetter-0.8.1.zip");
+        assert_eq!(pick_asset(get("larp-more-better"), &r, "amd").unwrap().name, "LarpMoreBetter-0.8.1.zip");
+        // Its launcher starts the game by itself, without its window.
+        assert!(!get("larp-more-better").launch.launcher);
+        assert_eq!(get("larp-more-better").launch.args, ["--play"]);
         // Builds that open their own launcher say so.
         assert!(get("victory-rx580").launch.launcher && get("foxhound").launch.launcher && !get("larpcity").launch.launcher);
     }

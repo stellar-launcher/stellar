@@ -130,6 +130,8 @@ pub async fn install_update(app: AppHandle) -> AppResult<()> {
         let _ = db::set_setting(&conn, PENDING_NOTES, &serde_json::json!({ "version": update.version, "notes": update.body }));
     }
     let _ = app.emit("stellar://update-progress", UpdateProgress { downloaded: 0, total: None, phase: "installing" });
+    // The installer closes Stellar right away, so the update screen first gets a moment to say what's happening.
+    tokio::time::sleep(std::time::Duration::from_millis(1800)).await;
     update.install(bytes).map_err(|e| {
         log::error!("update install failed: {e}");
         AppError::msg("The update couldn't be installed and nothing was changed")

@@ -1,7 +1,7 @@
 import { PageTabs } from "@/components/ui/PageTabs";
 import { collectionGames, isBackgroundApp } from "@/utils/library";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams, useNavigationType } from "react-router-dom";
 import { withTransition } from "@/utils/viewTransition";
 import { collectionIdOf } from "@/app/nav";
 import { LayoutGrid, Grid3x3, List, SlidersHorizontal, RefreshCw, Plus, Search, Gamepad2, Merge, Eye, MoreHorizontal, HardDrive, Heart, History, Layers, Sparkles } from "@/components/icons";
@@ -42,6 +42,9 @@ const VIEWS: { value: LibraryView; label: string; icon: ReactNode; iconOnly: tru
   { value: "list", label: "List", icon: <List size={16} />, iconOnly: true },
 ];
 
+/** The last search, for coming back to it from a game's page. */
+let lastSearch = "";
+
 export function LibraryPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -60,7 +63,9 @@ export function LibraryPage() {
   const update = useUpdateGame();
   const duplicates = useDuplicates().data ?? [];
   // Search carries across tabs, but a collection opens unsearched or the words would hide its games.
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const back = useNavigationType() === "POP";
+  const [q, setQ] = useState(() => params.get("q") ?? (back ? lastSearch : ""));
+  lastSearch = q;
   const [qColl, setQColl] = useState(collId);
   if (qColl !== collId) {
     setQColl(collId);
@@ -92,7 +97,9 @@ export function LibraryPage() {
       collections: [] as Game[],
       hidden: all.filter((g) => g.hidden),
     }),
-    [games, all, cutoff],
+    // The player's own marks decide what counts as an app.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [games, all, cutoff, s.appMarks],
   );
   const inColl = useMemo(() => (coll ? collectionGames(coll, games) : []), [coll, games]);
   const base = coll ? inColl : lists[tab];
@@ -298,7 +305,6 @@ export function LibraryPage() {
       </div>
 
       <FilterDialog
-        key={String(filterOpen)}
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
         sort={sort}
@@ -319,7 +325,7 @@ export function LibraryPage() {
       />
       <AddGameDialog open={addOpen} onClose={() => setAddOpen(false)} />
       <DuplicatesDialog open={dupOpen} onClose={() => setDupOpen(false)} />
-      {editing && <CollectionDialog collection={null} smart={editing === "newSmart"} onClose={() => setEditing(null)} />}
+      <CollectionDialog open={!!editing} collection={null} smart={editing === "newSmart"} onClose={() => setEditing(null)} />
     </div>
   );
 }

@@ -5,6 +5,7 @@
 }
 
 html {
+  background: var(--bg);
   /* Interface scale is driven from settings by changing this value. */
   font-size: calc(16px * var(--ui-scale, 1));
   -webkit-text-size-adjust: 100%;

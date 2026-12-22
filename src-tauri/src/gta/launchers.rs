@@ -73,7 +73,13 @@ fn vilauncher(h: &Home, projects: &[Project]) -> Option<Launcher> {
     if set.is_none() && !space.join("data").is_dir() {
         return None;
     }
-    let known = |slug: &str| projects.iter().find(|p| p.source.repo.replace('/', "_").eq_ignore_ascii_case(slug));
+    // A mirror of a repository that left GitHub ("github/owner--name") still answers to "owner_name".
+    let known = |slug: &str| {
+        projects.iter().find(|p| {
+            let repo = p.source.repo.strip_prefix("github/").map(|r| r.replacen("--", "/", 1));
+            repo.as_deref().unwrap_or(&p.source.repo).replace('/', "_").eq_ignore_ascii_case(slug)
+        })
+    };
     let mut l = Launcher { id: "vilauncher", name: "VILauncher", game: set.as_ref().and_then(|s| folder(s, "game_dir")), ..Default::default() };
     l.builds = folders_in(&space.join("target")).iter().filter_map(|d| known(&name_of(d))).map(|p| p.id.clone()).collect();
     let mut add = |label: &str, data: &Path| {

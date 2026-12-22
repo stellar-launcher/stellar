@@ -52,7 +52,7 @@ export function Sidebar() {
 
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
-  useItemMoves(navRef, [...main, ...more, discord ? "discord" : ""].join(","), s.cinematic);
+  useItemMoves(navRef, [...main, ...more, discord ? "discord" : "", s.cinematic && update ? "update" : ""].join(","), s.cinematic);
   // A page with its own entry lights it; any other Library page lights Library.
   const own = visible.find((id) => pathname === NAV[id].path || pathname.startsWith(NAV[id].path + "/"));
   const current = (id: string) => (own ? own === id : id === "library" && sectionOf(pathname) === "library");

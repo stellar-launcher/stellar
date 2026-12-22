@@ -61,6 +61,8 @@ export interface Settings {
   gtaRecHidden: boolean;
   /** Messages in the GTA VI hub closed with their cross (components/gta/hidden.ts). */
   gtaHidden: string[];
+  /** The mission guide shows the names of missions still far ahead. */
+  gtaGuideShowAll: boolean;
   onboardingDone: boolean;
   // Appearance
   theme: "dark" | "light" | "system";
@@ -166,6 +168,7 @@ export const DEFAULT_SETTINGS: Settings = {
   controllerNav: true,
   gtaRecHidden: false,
   gtaHidden: [],
+  gtaGuideShowAll: false,
   onboardingDone: false,
   theme: "dark",
   accent: "#e5e5e5",

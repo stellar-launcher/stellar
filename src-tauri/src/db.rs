@@ -515,6 +515,22 @@ pub fn upsert_detected(conn: &Connection, d: &DetectedGame, now: i64) -> AppResu
     }
 }
 
+/// A game whose launcher still lists it while its drive isn't there: it stays as it was. None when it isn't known yet.
+pub fn seen_away(conn: &Connection, d: &DetectedGame, now: i64) -> AppResult<Option<i64>> {
+    let id = conn.query_row("SELECT id FROM games WHERE source = ?1 AND source_id = ?2", params![d.source, d.source_id], |r| r.get(0)).optional()?;
+    if let Some(id) = id {
+        conn.execute("UPDATE games SET last_seen_at = ?1 WHERE id = ?2", params![now, id as i64])?;
+    }
+    Ok(id)
+}
+
+/// Where a source's installed games are, for looking at their drives before the library is held.
+pub fn install_paths(conn: &Connection, source: &str) -> AppResult<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT install_path FROM games WHERE source = ?1 AND installed = 1 AND install_path IS NOT NULL")?;
+    let rows = stmt.query_map([source], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
 /// Marks games the latest scan of `source` didn't see as uninstalled, except on a drive that isn't there right now.
 pub fn mark_missing_uninstalled(conn: &Connection, source: &str, seen: &[i64], drive_there: &dyn Fn(&str) -> bool) -> AppResult<Vec<(i64, String)>> {
     let mut stmt = conn.prepare("SELECT id, COALESCE(u_title, title), install_path FROM games WHERE source = ?1 AND installed = 1")?;
@@ -871,6 +887,18 @@ mod tests {
         // Its drive is unplugged: it stays installed until the drive is back and says otherwise.
         c.execute("UPDATE games SET install_path = 'E:\\Games\\B' WHERE id = ?1", [b]).unwrap();
         assert!(mark_missing_uninstalled(&c, "steam", &[a], &|p| !p.starts_with("E:")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_game_on_an_unplugged_drive_stays_installed() {
+        let c = mem();
+        let on_e = |installed: bool| DetectedGame { install_path: Some("E:\\Games\\B".into()), install_size: installed.then_some(500), installed, ..detected("2", "B") };
+        let (id, _, _) = upsert_detected(&c, &on_e(true), 1).unwrap();
+        assert_eq!(install_paths(&c, "steam").unwrap(), ["E:\\Games\\B"]);
+        assert_eq!(seen_away(&c, &on_e(false), 2).unwrap(), Some(id));
+        let g = get_game(&c, id).unwrap().unwrap();
+        assert!(g.installed && g.install_size == Some(500));
+        assert_eq!(seen_away(&c, &detected("9", "New"), 2).unwrap(), None);
     }
 
     #[test]

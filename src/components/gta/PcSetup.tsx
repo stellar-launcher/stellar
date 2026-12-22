@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { create } from "zustand";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowSquareOut, ArrowsClockwise, CheckCircle, FolderOpen, Info, ShieldCheck, Warning } from "@/components/icons";
@@ -6,7 +5,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { api, isDesktop } from "@/services/api";
 import { useUi } from "@/stores/ui";
 import type { PcCheck } from "@/types";
-import { gk, useGtaActions, useGtaProgress } from "./shared";
+import { gk, useGtaActions, useGtaProgress, useWorking, during } from "./shared";
 import { SkelRows } from "@/components/ui/Skeleton";
 
 /** Whether the PC setup window is open, so any part of the hub can open it. */
@@ -27,24 +26,25 @@ export function useMissing() {
 function useFix() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
-  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const working = useWorking((s) => s.map);
+  const busy = (id: string) => !!working[`pc:${id}`];
   const run = async (c: PcCheck) => {
     if (!c.fix) return;
     if (c.fix.kind === "link") {
       if (c.fix.url) api.openExternal(c.fix.url).catch(() => {});
       return;
     }
-    setBusy((b) => ({ ...b, [c.id]: true }));
-    try {
-      const msg = await api.gtaPcFix(c.id);
-      toast({ title: msg, tone: "ok" });
-    } catch (e) {
-      toast({ title: `${c.title} didn't finish`, body: (e as Error).message ?? String(e), tone: "warn" });
-    } finally {
-      setBusy((b) => ({ ...b, [c.id]: false }));
-      qc.invalidateQueries({ queryKey: pcKey });
+    await during(`pc:${c.id}`, "Installing", async () => {
+      try {
+        const msg = await api.gtaPcFix(c.id);
+        toast({ title: msg, tone: "ok" });
+      } catch (e) {
+        toast({ title: `${c.title} didn't finish`, body: (e as Error).message ?? String(e), tone: "warn" });
+      }
       qc.invalidateQueries({ queryKey: gk.hub });
-    }
+      // Checked again before the button comes back, so it doesn't offer what was just installed.
+      await qc.invalidateQueries({ queryKey: pcKey });
+    });
   };
   return { busy, run };
 }
@@ -129,7 +129,7 @@ export function PcSetupDialog() {
     else sections.push({ name, items: [c] });
   }
   const todo = checks.filter((c) => c.group !== "recommended" && c.status === "missing" && c.fix?.kind === "run");
-  const working = Object.values(busy).some(Boolean);
+  const working = checks.some((c) => busy(c.id));
   const installAll = async () => {
     for (const c of todo) await run(c);
   };
@@ -164,7 +164,7 @@ export function PcSetupDialog() {
             <h3 id="pc-need" className="gpc__head">Needed to run builds</h3>
             <ul className="gpc__list">
               {needed.map((c) => (
-                <Row key={c.id} c={c} busy={!!busy[c.id]} onFix={() => run(c)} />
+                <Row key={c.id} c={c} busy={!!busy(c.id)} onFix={() => run(c)} />
               ))}
             </ul>
           </section>
@@ -173,7 +173,7 @@ export function PcSetupDialog() {
               <h3 id={`pc-rt-${i}`} className="gpc__head">{s.name}</h3>
               <ul className="gpc__list">
                 {s.items.map((c) => (
-                  <Row key={c.id} c={c} busy={!!busy[c.id]} onFix={() => run(c)} />
+                  <Row key={c.id} c={c} busy={!!busy(c.id)} onFix={() => run(c)} />
                 ))}
               </ul>
             </section>
@@ -182,7 +182,7 @@ export function PcSetupDialog() {
             <h3 id="pc-rec" className="gpc__head">Recommended</h3>
             <ul className="gpc__list">
               {recommended.map((c) => (
-                <Row key={c.id} c={c} busy={!!busy[c.id]} onFix={() => run(c)} />
+                <Row key={c.id} c={c} busy={!!busy(c.id)} onFix={() => run(c)} />
               ))}
             </ul>
           </section>

@@ -17,8 +17,14 @@ import { installSmoothScroll } from "./utils/smoothScroll";
 
 installSmoothScroll();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+// Stellar's own font comes first: its files are on this PC, and text in another one would change under the player.
+const font = Promise.all(["400", "500", "600", "700"].map((w) => document.fonts.load(`${w} 14px Geist`))).catch(() => []);
+const longest = new Promise((r) => setTimeout(r, 400));
+
+void Promise.race([font, longest]).then(() =>
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  ),
 );

@@ -309,7 +309,7 @@ fn build_words(builds: &[(String, String)]) -> (Vec<String>, Vec<&'static str>) 
     for (id, _) in builds {
         family.extend_from_slice(match id.as_str() {
             "vodka" | "vodka-rdna" => &["vodka", "larp"][..],
-            "larpcity" | "larp-amd" | "cnf" | "gimzzy" => &["larp"],
+            "larpcity" | "larp-amd" | "larp-more-better" | "cnf" | "gimzzy" => &["larp"],
             "minixs" => &["minixs", "larp", "victory"],
             "foxhound" | "kilo-nvidia" | "victory-rx580" => &["victory"],
             "revictory" => &["revictory", "victory"],

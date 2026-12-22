@@ -233,7 +233,7 @@ export function ContextMenus() {
           }}
         />
       )}
-      {collDlg && dlgColl && collDlg.kind === "edit" && collDlg.open && <CollectionDialog key={collDlg.n} collection={dlgColl} smart={dlgColl.isSmart} onClose={closeColl} />}
+      {collDlg && dlgColl && collDlg.kind === "edit" && <CollectionDialog key={collDlg.n} open={collDlg.open} collection={dlgColl} smart={dlgColl.isSmart} onClose={closeColl} />}
       {collDlg && dlgColl && collDlg.kind === "delete" && (
         <ConfirmDialog
           open={collDlg.open}

@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Stage } from "@/components/onboarding/Stage";
 import { useAppUpdate } from "@/stores/appUpdate";
 import { formatBytes } from "@/utils/format";
+import { calmMotion } from "@/utils/motion";
 import mark from "@/assets/stellar-mark.svg";
 
 export function AppUpdateDialog() {
@@ -68,11 +69,38 @@ function UpdateHero() {
   );
 }
 
+/** A share that glides to each new value, so a finished download fills the line instead of starting at its end. */
+function useEased(to: number) {
+  const [shown, setShown] = useState(() => (calmMotion() ? to : 0));
+  const now = useRef(shown);
+  useEffect(() => {
+    if (calmMotion()) {
+      now.current = to;
+      setShown(to);
+      return;
+    }
+    let raf = 0;
+    let last = performance.now();
+    const step = (t: number) => {
+      now.current += (to - now.current) * (1 - Math.exp(-Math.max(0, t - last) / 420));
+      last = t;
+      const there = Math.abs(to - now.current) < 0.002;
+      if (there) now.current = to;
+      setShown(now.current);
+      if (!there) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return shown;
+}
+
 /** While it updates: the whole window, like Stellar Setup's installing screen. */
 function UpdateScreen({ phase, downloaded, total, version }: { phase: string; downloaded: number; total: number | null; version: string }) {
   // Downloading fills most of the line, installing the rest; then Windows' installer takes over.
   const part = phase === "downloading" ? (total ? 0.9 * (downloaded / total) : 0.1) : phase === "installed" ? 1 : 0.95;
-  const pct = Math.round(part * 100);
+  const shown = useEased(part);
+  const pct = Math.round(shown * 100);
   // Each new phase turns the world a little, as moving between pages does on the welcome screen.
   const [warp, setWarp] = useState<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
   const lastPhase = useRef(phase);
@@ -88,7 +116,7 @@ function UpdateScreen({ phase, downloaded, total, version }: { phase: string; do
         : "Downloading"
       : phase === "installed"
         ? "Opening Stellar again"
-        : "Installing";
+        : "Installing and Stellar opens again by itself";
   return createPortal(
     <div className="appupd-screen" role="dialog" aria-modal="true" aria-labelledby="appupd-title" data-theme="dark">
       <div className="appupd-screen__drag" data-tauri-drag-region />
@@ -100,7 +128,7 @@ function UpdateScreen({ phase, downloaded, total, version }: { phase: string; do
           <span className="appupd-screen__pct">{pct}%</span>
         </div>
         <div className="appupd-screen__track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Update progress">
-          <span style={{ transform: `scaleX(${part})` }} />
+          <span style={{ transform: `scaleX(${shown})` }} />
         </div>
         <div className="appupd-screen__status">{status}</div>
       </div>

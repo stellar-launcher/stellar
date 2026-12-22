@@ -75,6 +75,9 @@ export function useUpdateGame() {
   });
 }
 
+/** When an install was last handed to a launcher, so Downloads looks more often until it shows up. */
+export const installAsked = { at: 0 };
+
 export function useLaunch() {
   const toast = useUi((s) => s.toast);
   const setLaunch = useUi((s) => s.setLaunch);

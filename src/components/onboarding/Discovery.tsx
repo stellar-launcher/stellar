@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useCachedImage } from "@/components/game/CachedImage";
 import { PlatformLogo } from "@/components/game/PlatformLogo";
+import { useSetting } from "@/stores/settings";
 import type { Game } from "@/types";
 import mark from "@/assets/stellar-mark.svg";
 
@@ -77,8 +78,10 @@ interface Queued {
 /** Fetches a cover and decodes it off screen, so it is whole before it starts to move. */
 function Probe({ game, onReady }: { game: Game; onReady: (id: number, src: string | null) => void }) {
   const src = useCachedImage(game.coverUrl);
+  // A game without a cover yet waits a moment for it, as they're being looked up right now.
+  const coming = useSetting("fetchArtwork") && !game.coverUrl;
   useEffect(() => {
-    if (src === undefined) return;
+    if (src === undefined || coming) return;
     if (src === null) return onReady(game.id, null);
     let alive = true;
     const img = new Image();
@@ -91,7 +94,7 @@ function Probe({ game, onReady }: { game: Game; onReady: (id: number, src: strin
     return () => {
       alive = false;
     };
-  }, [src, game.id, onReady]);
+  }, [src, coming, game.id, onReady]);
   return null;
 }
 
@@ -273,7 +276,7 @@ export function Discovery({
         </>
       )}
       {probing.map((g) => (
-        <Probe key={g.id} game={g} onReady={onReady} />
+        <Probe key={g.id} game={byId.get(g.id) ?? g} onReady={onReady} />
       ))}
     </div>
   );

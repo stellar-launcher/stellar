@@ -11,7 +11,8 @@ import { useUi } from "@/stores/ui";
 import { CachedImage } from "@/components/game/CachedImage";
 import { useGtaInfo } from "@/pages/StoreDiscover";
 import { useSettings } from "@/stores/settings";
-import type { OnlineNews, GtaDiagnosis, GtaHub, GtaLatest, GtaProgress, GtaProjectView, GtaSettings, PwInstall, PwInstalled } from "@/types";
+import { formatBytes } from "@/utils/format";
+import type { OnlineNews, GtaDiagnosis, GtaHub, GtaLatest, GtaModFolder, GtaProgress, GtaProjectView, GtaSettings, PwInstall, PwInstalled } from "@/types";
 
 export const gk = {
   hub: ["gta", "hub"] as const,
@@ -28,6 +29,7 @@ export const gk = {
   port: ["gta", "port"] as const,
   releases: (id: string) => ["gta", "releases", id] as const,
   running: ["gta", "running"] as const,
+  foreign: ["gta", "foreign-builds"] as const,
 };
 
 export function useHub() {
@@ -41,6 +43,8 @@ export function useUpdates() {
 
 export function useLatest(): Record<string, GtaLatest> {
   const data = useUpdates().data;
+  // A skipped version changes what counts as an update, so whoever asks for the newest hears about that too.
+  useSkips((s) => s.map);
   return useMemo(() => Object.fromEntries((data ?? []).map((l) => [l.id, l])), [data]);
 }
 
@@ -70,10 +74,39 @@ export function hasUpdate(p: GtaProjectView, latest?: GtaLatest) {
   return !!(p.installed && latest?.tag && latest.tag !== p.installed.version && latest.behind !== false && useSkips.getState().map[p.id] !== latest.tag);
 }
 
+/** A build's version in words: up to date only when it really is the newest. */
+export function versionNote(p: GtaProjectView, latest?: GtaLatest) {
+  const v = p.installed!.version;
+  if (hasUpdate(p, latest)) return `${v}, ${latest!.tag} is out`;
+  if (!latest?.tag) return v;
+  if (latest.tag === v || latest.behind === false) return `${v}, up to date`;
+  return `${v}, ${latest.tag} skipped`;
+}
+
+// ------------------------------------------------------------------ what's being done right now
+
+/** Everything a button in the hub is doing, by what it's about. It outlives the page, so leaving and coming back still shows it. */
+export const useWorking = create<{ map: Record<string, string> }>(() => ({ map: {} }));
+
+/** Does one thing at a time for a key: pressed again meanwhile, nothing happens. */
+export async function during<T>(key: string, what: string, run: () => Promise<T>): Promise<T | undefined> {
+  if (useWorking.getState().map[key]) return undefined;
+  useWorking.setState((s) => ({ map: { ...s.map, [key]: what } }));
+  try {
+    return await run();
+  } finally {
+    useWorking.setState((s) => {
+      const map = { ...s.map };
+      delete map[key];
+      return { map };
+    });
+  }
+}
+
 // ------------------------------------------------------------------ live install progress
 
 /** A progress report, with how fast the download is going (bytes a second, smoothed). */
-export type LiveProgress = GtaProgress & { at: number; rate: number };
+export type LiveProgress = GtaProgress & { at: number; rate: number; /** What had arrived at `at`. */ mark: number };
 interface ProgressState {
   map: Record<string, LiveProgress>;
   put: (p: GtaProgress) => void;
@@ -89,11 +122,11 @@ export const useGtaProgress = create<ProgressState>((set) => ({
       if (before && before.stage === "download" && p.stage === "download" && p.received >= before.received) {
         const dt = at - before.at;
         // Reports closer together than this say little about speed: keep the earlier mark.
-        if (dt < 400) return { map: { ...s.map, [p.id]: { ...p, at: before.at, rate: before.rate, received: p.received } } };
-        const now = ((p.received - before.received) / dt) * 1000;
+        if (dt < 400) return { map: { ...s.map, [p.id]: { ...p, at: before.at, mark: before.mark, rate: before.rate } } };
+        const now = (Math.max(0, p.received - before.mark) / dt) * 1000;
         rate = before.rate ? before.rate * 0.7 + now * 0.3 : now;
       }
-      return { map: { ...s.map, [p.id]: { ...p, at, rate } } };
+      return { map: { ...s.map, [p.id]: { ...p, at, rate, mark: p.received } } };
     }),
   clear: (id) =>
     set((s) => {
@@ -187,15 +220,18 @@ export function ensureGtaListeners(qc: QueryClient) {
 
 // ------------------------------------------------------------------ actions
 
+/** Whether another launcher has built enough more of a build's shaders to be worth copying. */
+export const shadersToCopy = (b: { cacheBytes: number; oursBytes: number | null }) => b.cacheBytes > 200 * 1048576 && (b.oursBytes ?? 0) < b.cacheBytes * 0.6;
+
 export function useGtaActions() {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const fail = (title: string) => (e: unknown) => toast({ title, body: String((e as Error)?.message ?? e), tone: "danger" });
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: gk.hub });
     qc.invalidateQueries({ queryKey: gk.saves });
     qc.invalidateQueries({ queryKey: gk.mods });
     qc.invalidateQueries({ queryKey: gk.folders });
+    return qc.invalidateQueries({ queryKey: gk.hub });
   };
   /** Why a change to a build's files failed; offers to close a program still running behind the scenes. */
   const blocked = async (p: GtaProjectView, title: string, e: unknown, carryOn: string, again: () => unknown) => {
@@ -220,6 +256,19 @@ export function useGtaActions() {
     };
     toast({ title, body: `${exe} is still running in the background`, tone: "warn", action: { label: `Close it and ${carryOn}`, run: () => void close(false) } });
   };
+  /** After a first install: shaders another launcher already built can be copied, if the player wants that. */
+  const offerShaders = async (p: GtaProjectView) => {
+    const all = await qc.fetchQuery({ queryKey: gk.foreign, queryFn: api.gtaForeignBuilds, staleTime: 0 }).catch(() => []);
+    const from = all.find((b) => b.project === p.id && shadersToCopy(b));
+    if (from)
+      toast({
+        title: `Copy ${p.name}'s shaders?`,
+        body: `${from.launcherName} already built ${formatBytes(from.cacheBytes)} of them so the first start would be much quicker`,
+        tone: "info",
+        sticky: true,
+        action: { label: "Copy shaders", run: () => void actions.copyShaders(p) },
+      });
+  };
   const actions = {
     refresh,
     install: (p: GtaProjectView, tag?: string): Promise<{ version: string; verified: boolean; needsSetup: boolean } | null> => {
@@ -238,6 +287,7 @@ export function useGtaActions() {
             tone: "ok",
           });
           refresh();
+          if (!update) void offerShaders(p);
           return r;
         })
         .catch((e) => {
@@ -249,6 +299,18 @@ export function useGtaActions() {
         });
     },
     cancel: (p: GtaProjectView) => api.gtaCancel(p.id),
+    /** Copies the shaders American's Launcher already built for this build. Only ever because the player asked. */
+    copyShaders: (p: GtaProjectView) =>
+      api
+        .gtaImportCache(p.id)
+        .then(() => toast({ title: `${p.name}'s shaders are copied`, body: "The next start takes minutes instead of half an hour", tone: "ok" }))
+        .catch((e) => {
+          if (!String((e as Error)?.message ?? e).startsWith("Stopped")) fail("Couldn't copy the shaders")(e);
+        })
+        .finally(() => {
+          useGtaProgress.getState().clear(p.id);
+          qc.invalidateQueries({ queryKey: gk.foreign });
+        }),
     /** Starts a build; warns first when the PC lacks something required, unless `anyway` is set. */
     launch: (p: GtaProjectView, anyway = false) => {
       const checks = qc.getQueryData<{ id: string; group: string; status: string }[]>(["gta", "pc"]) ?? [];
@@ -257,21 +319,26 @@ export function useGtaActions() {
         return Promise.resolve();
       }
       const firstTime = !p.installed?.launches;
-      return api
-        .gtaLaunch(p.id)
-        .then(() => {
-          // Only the first start needs the warning; after that it's a couple of minutes at most.
-          if (firstTime) toast({ title: `Starting ${p.name}`, body: "The first start builds shaders and can take up to half an hour", tone: "info" });
-          refresh();
-        })
-        .catch(fail(`Couldn't start ${p.name}`));
+      // "Starting" from the press until the hub says it runs: saves and settings are put in place first.
+      return during(`run:${p.id}`, "Starting", () =>
+        api
+          .gtaLaunch(p.id)
+          .then(() => {
+            // Only the first start needs the warning; after that it's a couple of minutes at most.
+            if (firstTime) toast({ title: `Starting ${p.name}`, body: "The first start builds shaders and can take up to half an hour", tone: "info" });
+            return refresh();
+          })
+          .catch(fail(`Couldn't start ${p.name}`)),
+      );
     },
     // Already closed: nothing to stop, so just bring the Play button back.
     stop: (p: GtaProjectView) =>
-      api
-        .gtaStop(p.id)
-        .then(refresh)
-        .catch((e) => (String((e as Error)?.message ?? e).includes("isn't running") ? refresh() : fail("Couldn't stop it")(e))),
+      during(`run:${p.id}`, "Stopping", () =>
+        api
+          .gtaStop(p.id)
+          .then(refresh)
+          .catch((e) => (String((e as Error)?.message ?? e).includes("isn't running") ? refresh() : fail("Couldn't stop it")(e))),
+      ),
     setup: (p: GtaProjectView) =>
       api
         .gtaSetup(p.id)
@@ -325,6 +392,12 @@ export function useGtaActions() {
 }
 
 /** Saves hub settings and refreshes whatever they affect. Returns the game folder check. */
+/** Says what didn't work, with the reason underneath. */
+export function useFail() {
+  const toast = useUi((s) => s.toast);
+  return (title: string) => (e: unknown) => toast({ title, body: String((e as Error)?.message ?? e), tone: "danger" });
+}
+
 export function useSaveSettings(hub: GtaHub) {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
@@ -564,4 +637,16 @@ export function HubBack({ to, label }: { to: string; label: string }) {
       <ChevronLeft size={18} /> {label}
     </button>
   );
+}
+
+/** Turns a market mod on or off: its switch moves at once, before the files do. The caller reads the lists again. */
+export function flipMod(qc: QueryClient, x: PwInstalled, on: boolean) {
+  qc.setQueryData(gk.communityInstalled, (old: PwInstalled[] | undefined) => old?.map((m) => (m.id === x.id && m.dir === x.dir ? { ...m, enabled: on } : m)));
+  return api.gtaPortwatchToggle(x.id, x.dir, on);
+}
+
+/** The same for a mod the player added. */
+export function flipFile(qc: QueryClient, dir: string, name: string, on: boolean) {
+  qc.setQueryData(gk.mods, (old: GtaModFolder[] | undefined) => old?.map((f) => (f.dir === dir ? { ...f, items: f.items.map((m) => (m.name === name ? { ...m, enabled: on } : m)) } : f)));
+  return api.gtaModToggle(dir, name, on);
 }

@@ -70,15 +70,15 @@ export function TitleBar() {
         <NowPlaying />
       </div>
       <div className="titlebar__drag" data-tauri-drag-region />
-      {!hasOwnGameSearch && <GlobalSearch />}
+      <GlobalSearch pill={!hasOwnGameSearch} />
       <div className="titlebar__drag" data-tauri-drag-region />
       <RecentSwitcher />
       <div className="titlebar__actions">
-        {scan?.running && (
-          <span className="badge" role="status" aria-live="polite" style={{ marginRight: 6 }}>
-            <RefreshCw size={12} className="spin-slow" aria-hidden="true" /> {scan.phase}
-          </span>
-        )}
+        {/* Its place is always kept, so a scan never pushes the icons beside it. */}
+        <span className="titlebar__scan" role="status" data-on={scan?.running || undefined} data-tip={scan?.running ? "Looking for games" : undefined}>
+          {scan?.running && <span className="sr-only">Looking for games</span>}
+          <RefreshCw size={16} className={scan?.running ? "spin-slow" : undefined} aria-hidden="true" />
+        </span>
         <IconButton
           label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           badge={unread}

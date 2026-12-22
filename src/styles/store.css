@@ -86,6 +86,10 @@
   color: var(--text-3);
   font-size: var(--text-sm);
 }
+/* Prices stand on one line; only the big one keeps its discount centred beside it. */
+.store-price:not(.store-price--lg) {
+  align-items: baseline;
+}
 .store-price--lg .store-price__now,
 .store-price__now.store-price--lg {
   font-size: var(--text-lg);

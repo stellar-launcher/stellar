@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-22",
+  "updated": "2026-12-22.2",
   "projects": [
     {
       "id": "larpcity",
@@ -64,7 +64,7 @@
       "description": "A larp build tuned for AMD Radeon, with fixes for driver shader-compiler crashes. Uses the same setup and Series S / X scripts as LarpCity.",
       "gpus": ["amd", "nvidia"],
       "tags": ["AMD"],
-      "source": { "host": "github", "repo": "iceboerg00/larp-amd" },
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "github/iceboerg00--larp-amd" },
       "assets": [{ "pattern": "^larp-amd.*\\.zip$", "exclude": "(?i)update" }],
       "kind": "zip",
       "place": "own",
@@ -76,6 +76,28 @@
       "mods": "{install}\\mods",
       "caches": ["{install}\\cache"],
       "portwatch": "larp-amd"
+    },
+    {
+      "id": "larp-more-better",
+      "name": "Larp More Better",
+      "author": "larp-more-better",
+      "tagline": "Popular larp build with DLSS, FSR and XeSS.",
+      "description": "A larp build with presets, DLSS, FSR, XeSS and frame generation. Press F10 in game for all of its settings.",
+      "gpus": ["nvidia", "amd"],
+      "tags": ["NVIDIA", "AMD"],
+      "source": { "host": "github", "repo": "larp-more-better/larp-more-better" },
+      "assets": [{ "pattern": "^LarpMoreBetter-.*\\.zip$", "exclude": "(?i)dropin" }],
+      "kind": "zip",
+      "place": "own",
+      "preserve": ["data", "mods", "mfg", "presets", "artwork", "lmb.toml", "game-dir.txt", "logs", "reports"],
+      "launch": { "program": "{install}\\larp-launcher.exe", "args": [], "launcher": true },
+      "direct": { "program": "{install}\\larp-launcher.exe", "args": ["--play"] },
+      "companion": { "label": "Its own launcher", "program": "{install}\\larp-launcher.exe" },
+      "saves": ["{install}\\data"],
+      "mods": "{install}\\mods",
+      "caches": ["{localappdata}\\larp-more-better\\cache-v080-a", "{localappdata}\\larp-more-better\\cache-v07"],
+      "watch": { "logs": ["{install}\\logs"], "fpsTitle": true },
+      "portwatch": "larp-more-better"
     },
     {
       "id": "kestrel-next",
@@ -99,30 +121,6 @@
       "caches": ["{install}\\cache"],
       "portwatch": "kestrel-next",
       "checksums": "SHA256SUMS.txt"
-    },
-    {
-      "id": "minixs",
-      "watch": { "logs": ["{localappdata}\\victory\\logs"] },
-      "icon": "https://raw.githubusercontent.com/Androtim/MiniXS-Launcher/HEAD/src-tauri/icons/128x128@2x.png",
-      "name": "MiniXS",
-      "author": "Androtim",
-      "tagline": "Compact runtime with DLSS and FSR frame generation.",
-      "description": "A single executable with 86 built-in replacement shaders, DLSS Super Resolution, DLSS and FSR frame generation and dynamic resolution. Currently ships release candidates only.",
-      "gpus": ["nvidia", "amd"],
-      "tags": ["NVIDIA", "AMD", "Pre-release"],
-      "source": { "host": "github", "repo": "Androtim/MiniXS" },
-      "prerelease": true,
-      "assets": [{ "pattern": "^MiniXS\\.exe$" }],
-      "kind": "exe",
-      "place": "own",
-      "preserve": ["D3D12", "dlss", "fsr"],
-      "setup": { "label": "Get Direct3D runtime", "program": "{install}\\MiniXS.exe", "args": ["get-d3d12"], "window": true },
-      "launch": { "program": "{install}\\MiniXS.exe", "args": ["play", "{gameExe}", "{seriesSFlag}"] },
-      "saves": ["{localappdata}\\victory\\data", "{localappdata}\\larp\\data"],
-      "portableData": "portable-data\\data",
-      "mods": "{localappdata}\\victory\\mods",
-      "portwatch": "minixs",
-      "website": "https://github.com/Androtim/MiniXS-Launcher"
     },
     {
       "id": "justcity",
@@ -208,14 +206,14 @@
     {
       "id": "revictory",
       "watch": { "logs": ["{localappdata}\\revictory\\logs"] },
-      "icon": "https://raw.githubusercontent.com/ReTerryDavis/ReVIctory/main/apps/victory/assets/icon.ico",
+      "icon": "https://git.gtahub.st/github/ReTerryDavis--ReVIctory/raw/branch/main/apps/victory/assets/icon.ico",
       "name": "ReVIctory",
       "author": "ReTerryDavis",
       "tagline": "A single victory.exe beside the game.",
       "description": "A rewrite of VIctory shipped as one executable that sits in the game folder. No longer in active testing.",
       "gpus": ["nvidia", "amd"],
       "tags": ["Legacy"],
-      "source": { "host": "github", "repo": "ReTerryDavis/ReVIctory" },
+      "source": { "host": "gitea", "base": "https://git.gtahub.st", "repo": "github/ReTerryDavis--ReVIctory" },
       "assets": [{ "pattern": "^victory\\.exe$" }],
       "kind": "exe",
       "place": "game",
@@ -457,6 +455,32 @@
         "{localappdata}\\OldWolf\\cache-simo"
       ],
       "portwatch": "victory-rx580"
+    }
+  ],
+  "retired": [
+    {
+      "id": "minixs",
+      "watch": { "logs": ["{localappdata}\\victory\\logs"] },
+      "icon": "https://raw.githubusercontent.com/Androtim/MiniXS-Launcher/HEAD/src-tauri/icons/128x128@2x.png",
+      "name": "MiniXS",
+      "author": "Androtim",
+      "tagline": "Compact runtime with DLSS and FSR frame generation.",
+      "description": "A single executable with 86 built-in replacement shaders, DLSS Super Resolution, DLSS and FSR frame generation and dynamic resolution. Currently ships release candidates only.",
+      "gpus": ["nvidia", "amd"],
+      "tags": ["NVIDIA", "AMD", "Pre-release"],
+      "source": { "host": "github", "repo": "Androtim/MiniXS" },
+      "prerelease": true,
+      "assets": [{ "pattern": "^MiniXS\\.exe$" }],
+      "kind": "exe",
+      "place": "own",
+      "preserve": ["D3D12", "dlss", "fsr"],
+      "setup": { "label": "Get Direct3D runtime", "program": "{install}\\MiniXS.exe", "args": ["get-d3d12"], "window": true },
+      "launch": { "program": "{install}\\MiniXS.exe", "args": ["play", "{gameExe}", "{seriesSFlag}"] },
+      "saves": ["{localappdata}\\victory\\data", "{localappdata}\\larp\\data"],
+      "portableData": "portable-data\\data",
+      "mods": "{localappdata}\\victory\\mods",
+      "portwatch": "minixs",
+      "website": "https://github.com/Androtim/MiniXS-Launcher"
     }
   ],
   "mods": [

@@ -8,6 +8,7 @@ import { useUi } from "@/stores/ui";
 import { IconButton } from "@/components/ui/Controls";
 import { Chips } from "@/components/ui/Chips";
 import { SkelRows } from "@/components/ui/Skeleton";
+import { Swap } from "@/components/ui/Swap";
 import { CachedImage } from "@/components/game/CachedImage";
 import { attempt } from "@/utils/attempt";
 import type { GtaHub, MpPlatform, MpPlatformId, MpServer } from "@/types";
@@ -75,9 +76,9 @@ export function MultiplayerTab({ hub }: { hub: GtaHub }) {
           );
         })}
       </div>
-      <div className="gswap" key={pick}>
+      <Swap id={pick}>
         {!p ? <SkelRows count={5} label="Loading multiplayer" /> : <Platform key={pick} hub={hub} p={p} gameOpen={open} />}
-      </div>
+      </Swap>
     </div>
   );
 }

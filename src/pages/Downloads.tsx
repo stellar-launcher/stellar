@@ -6,7 +6,9 @@ import { api, isDesktop } from "@/services/api";
 import { EmptyState } from "@/components/ui/Controls";
 import { Menu } from "@/components/ui/Menu";
 import { CachedImage } from "@/components/game/CachedImage";
-import { useGames } from "@/hooks/useData";
+import { installAsked, useGames } from "@/hooks/useData";
+import { Fold } from "@/components/ui/Fold";
+import { useListMoves } from "@/utils/listMoves";
 import { formatBytes } from "@/utils/format";
 import { platformName } from "@/utils/platforms";
 import type { DownloadItem, Game } from "@/types";
@@ -62,7 +64,7 @@ export function DownloadsPage() {
     queryKey: ["downloads"],
     queryFn: api.listDownloads,
     enabled: isDesktop,
-    refetchInterval: (query) => ((query.state.data ?? []).some((d) => d.state === "downloading" || d.state === "incomplete") ? 2000 : 8000),
+    refetchInterval: (query) => ((query.state.data ?? []).some((d) => d.state === "downloading" || d.state === "incomplete") || Date.now() - installAsked.at < 180_000 ? 2000 : 8000),
   });
   const drives = useQuery({ queryKey: ["drives"], queryFn: api.listDrives, enabled: isDesktop, refetchInterval: 30_000 });
   const games = useGames().data ?? [];
@@ -108,6 +110,8 @@ export function DownloadsPage() {
   const nowDown = downHist.at(-1) ?? 0;
   const nowWrite = writeHist.at(-1) ?? 0;
   const peak = Math.max(0, ...downHist);
+  const list = useRef<HTMLUListElement>(null);
+  useListMoves(list, [items.map(keyOf).join(" ")]);
   const active = items.filter((d) => d.state === "downloading" || d.state === "incomplete").length;
 
   return (
@@ -126,7 +130,7 @@ export function DownloadsPage() {
       ) : (
         <>
           {/* The speeds only while something downloads (or just did): idle, the page is the queue. */}
-          {(active > 0 || peak > 0) && (
+          <Fold open={active > 0 || peak > 0}>
           <section className="dl-monitor" aria-label="Download speed">
             <div className="dl-monitor__stats">
               <div className="dl-stat">
@@ -148,7 +152,7 @@ export function DownloadsPage() {
             </div>
             <SpeedChart down={downHist} write={writeHist} />
           </section>
-          )}
+          </Fold>
 
           <section className="section" aria-labelledby="dl-queue">
             <div className="section-header">
@@ -174,7 +178,7 @@ export function DownloadsPage() {
                 </Link>
               </div>
             ) : (
-              <ul className="dl-list" aria-live="polite">
+              <ul ref={list} className="dl-list" aria-live="polite">
                 {items.map((d) => (
                   <DownloadCard key={keyOf(d)} d={d} game={d.gameId != null ? byId.get(d.gameId) : undefined} rate={rates[keyOf(d)]} />
                 ))}
@@ -254,7 +258,7 @@ function DownloadCard({ d, game, rate }: { d: DownloadItem; game?: Game; rate?: 
   // Nothing moved yet (queued, or waiting on an update): no 0% and no empty bar to stare at.
   const started = active || (pct !== undefined && pct > 0);
   return (
-    <li className={`dl-item ${active ? "is-active" : ""}`}>
+    <li className={`dl-item ${active ? "is-active" : ""}`} data-move-key={keyOf(d)}>
       {/* The download in progress sits in its game's light, so it stands out from the queue. */}
       {lit && (
         <div className="dl-item__bg" aria-hidden="true">

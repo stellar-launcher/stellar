@@ -20,7 +20,7 @@ import { GameLogo } from "@/components/game/GameLogo";
 import { HubPoster } from "@/components/gta/HubPoster";
 import { PlatformLogo } from "@/components/game/PlatformLogo";
 import type { GtaInfo, StoreItem } from "@/types";
-import { SkelDetail, SkelStore, useSettle } from "@/components/ui/Skeleton";
+import { SkelCovers, SkelDetail, SkelStore, useSettle } from "@/components/ui/Skeleton";
 
 export function useDiscover(enabled: boolean) {
   return useQuery({ queryKey: ["store", "discover"], queryFn: () => api.storeDiscover(), enabled: isDesktop && enabled, staleTime: 30 * 60_000 });
@@ -273,7 +273,14 @@ function Shelf({ title, children, action }: { title: string; children: React.Rea
 
 function ForYouShelf() {
   const { tags, basis, q, enabled } = useForYou();
-  if (!enabled || !q.data?.length) return null;
+  if (!enabled || q.isError || (q.data && !q.data.length)) return null;
+  // Its room is held while it searches, so the shelves below stay where they are.
+  if (!q.data)
+    return (
+      <Shelf title="Picked for you">
+        <SkelCovers count={6} min={200} label="Finding games like yours" />
+      </Shelf>
+    );
   return (
     <Shelf title="Picked for you" action={<span className="foryou__why">{becauseText(basis)} · {tags.join(", ")}</span>}>
       <FillRow items={q.data} minItem={200} gap={20} render={(it) => <PortraitCard item={it} />} label="Picked for you" />
@@ -334,10 +341,13 @@ function GtaBanner() {
 export function DiscoverTab() {
   const enabled = useSettings((s) => s.s.storeEnabled);
   const q = useDiscover(enabled);
-  const gta = useGtaInfo().data;
+  const info = useGtaInfo();
+  const gta = info.data;
   const qc = useQueryClient();
-  const settle = useSettle(q.isLoading);
-  if (q.isLoading) return <SkelStore />;
+  // GTA VI leads the page, so it waits for that too instead of changing its first picture later.
+  const loading = q.isLoading || info.isLoading;
+  const settle = useSettle(loading);
+  if (loading) return <SkelStore />;
   if (q.isError || !q.data)
     return (
       <EmptyState
@@ -441,6 +451,7 @@ export function StoreAppPage() {
       .storeInstallSteam(id)
       .then(() => toast({ title: "Installing with Steam", body: "Confirm it in Steam and the game joins your library when it's done" }))
       .catch((e) => toast({ title: "Couldn't start the install", body: String((e as Error)?.message ?? e), tone: "danger" }));
+  const [tracking, setTracking] = useState(false);
   const owned = useMemo(() => {
     const t = q.data?.item.title.toLowerCase().replace(/[^a-z0-9]/g, "");
     return t ? games.find((g) => (g.source === "steam" && g.sourceId === String(id)) || g.title.toLowerCase().replace(/[^a-z0-9]/g, "") === t) : undefined;
@@ -460,6 +471,8 @@ export function StoreAppPage() {
   const it = a.item;
 
   const toggleWishlist = async () => {
+    if (tracking) return;
+    setTracking(true);
     try {
       if (wish) {
         await api.wishlistRemove(wish.id);
@@ -473,6 +486,8 @@ export function StoreAppPage() {
       toast({ title: wish ? "Removed from wishlist" : "Added to wishlist", tone: "ok" });
     } catch (e) {
       toast({ title: (e as Error).message, tone: "danger" });
+    } finally {
+      setTracking(false);
     }
   };
   const share = async () => {
@@ -536,8 +551,8 @@ export function StoreAppPage() {
             </button>
           )}
           {!it.comingSoon && (
-            <button className="btn btn--block" onClick={toggleWishlist} aria-pressed={!!wish}>
-              {wish ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} {wish ? "On your Stellar wishlist" : "Track price on wishlist"}
+            <button className="btn btn--block" onClick={toggleWishlist} disabled={tracking} aria-busy={tracking || undefined} aria-pressed={!!wish}>
+              {tracking ? <span className="spinner" aria-hidden="true" /> : wish ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} {wish ? "On your Stellar wishlist" : "Track price on wishlist"}
             </button>
           )}
           <dl className="store-app__facts">

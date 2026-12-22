@@ -1232,6 +1232,7 @@ pub struct SaveView {
     /// "fine", "repaired" (until the player has seen it) or "damaged".
     pub health: &'static str,
     pub repair: Option<Repair>,
+    pub story: Option<story::Story>,
 }
 
 #[derive(Serialize, Clone)]
@@ -1293,6 +1294,7 @@ pub async fn gta_saves(app: AppHandle) -> AppResult<SavesView> {
                     playing: playing.contains(&m.id),
                     health: if m.broken { "damaged" } else if m.repair.is_some() { "repaired" } else { "fine" },
                     repair: m.repair,
+                    story: story::of(&files),
                     id: m.id,
                     name: m.name,
                     created: m.created,

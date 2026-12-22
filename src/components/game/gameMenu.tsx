@@ -22,7 +22,7 @@ import {
   Timer,
   Update,
 } from "@/components/icons";
-import { useCollections, useLaunch, useStopGame, useUpdateGame, qk } from "@/hooks/useData";
+import { installAsked, useCollections, useLaunch, useStopGame, useUpdateGame, qk } from "@/hooks/useData";
 import { api } from "@/services/api";
 import { useSettings } from "@/stores/settings";
 import { useUi } from "@/stores/ui";
@@ -54,6 +54,7 @@ export function useGameMenu() {
   const install = (game: Game) =>
     run(
       api.installGame(game.id).then((how) => {
+        installAsked.at = Date.now();
         if (how === "started") nav("/downloads");
         else if (how === "launcher")
           toast({ title: `Installing with ${PLATFORMS[game.source].client}`, body: `Confirm the install in ${PLATFORMS[game.source].client} and it shows up here when it's done` });

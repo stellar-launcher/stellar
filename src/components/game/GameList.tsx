@@ -17,6 +17,8 @@ export function GameList({ games, running, morph, action }: { games: Game[]; run
   const launch = useLaunch();
   const stop = useStopGame();
   const closing = useUi((s) => s.closing);
+  const launches = useUi((s) => s.launch);
+  const starting = (id: number) => launches[id]?.state === "launching" || launches[id]?.state === "preparing";
   const includeImported = useSetting("showImportedPlaytime");
   return (
     <div className="lib-list">
@@ -67,8 +69,8 @@ export function GameList({ games, running, morph, action }: { games: Game[]; run
                     {closing.includes(g.id) ? <span className="spinner" /> : <Stop size={16} />}
                   </IconButton>
                 ) : (
-                  <IconButton size="sm" className="lib-row__act" label={`Play ${g.title}`} onClick={() => launch(g)}>
-                    <Play size={14} fill="currentColor" />
+                  <IconButton size="sm" className={starting(g.id) ? "lib-row__act is-on" : "lib-row__act"} label={`Play ${g.title}`} disabled={starting(g.id)} onClick={() => launch(g)}>
+                    {starting(g.id) ? <span className="spinner" /> : <Play size={14} fill="currentColor" />}
                   </IconButton>
                 ))
               )}

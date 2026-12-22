@@ -13,7 +13,6 @@ import {
   RotateCcw,
   Clock,
   Trash2,
-  Square,
   Update,
 } from "@/components/icons";
 import { useActivity, useCollections, useGame, useGames, useLaunch, useRunning, useUpdateGame, qk } from "@/hooks/useData";
@@ -24,6 +23,9 @@ import { Trailer } from "@/components/media/Trailer";
 import { MediaViewer } from "@/components/media/MediaViewer";
 import { PegiBox, PegiMark } from "@/components/store/Pegi";
 import { GameLogo, squareLogo } from "@/components/game/GameLogo";
+import { PlayButton } from "@/components/game/PlayButton";
+import { Fold } from "@/components/ui/Fold";
+import { Select } from "@/components/ui/Select";
 import { worldsFor } from "@/pages/Worlds";
 import { Globe, CaretRight } from "@/components/icons";
 import { GameExtrasSections, HeroRating } from "@/components/game/GameExtras";
@@ -108,7 +110,6 @@ export function GameDetailPanel({ id, embedded }: { id: number; embedded?: boole
     );
 
   const isRunning = running.has(game.id);
-  const busy = launchState?.state === "launching" || launchState?.state === "preparing";
   const merged = all.filter((g) => g.mergedInto === game.id);
   const primary = game.mergedInto ? all.find((g) => g.id === game.mergedInto) : null;
   const playSec = totalPlaySec(game, s.showImportedPlaytime);
@@ -133,16 +134,7 @@ export function GameDetailPanel({ id, embedded }: { id: number; embedded?: boole
             <Update size={18} /> Update
           </button>
         ) : game.installed ? (
-          <button
-            className="btn btn--primary btn--lg"
-            data-morph
-            disabled={busy || isRunning}
-            onClick={() => launch(game)}
-            aria-describedby={launchState?.state === "failed" ? "launch-error" : undefined}
-          >
-            {isRunning ? <Square size={16} /> : busy ? <span className="spinner" /> : <Play size={18} fill="currentColor" />}
-            {isRunning ? "Running" : busy ? "Launching…" : "Play"}
-          </button>
+          <PlayButton game={game} describedBy={launchState?.state === "failed" ? "launch-error" : undefined} />
         ) : (
           <button
             className="btn btn--primary btn--lg"
@@ -450,7 +442,11 @@ function GameStats({ game, part }: { game: Game; part: "summary" | "history" }) 
     return out;
   }, [sessions]);
   const tracked = sessions.reduce((a, s) => a + s.durationSec, 0);
-  const weekAgo = Date.now() - 7 * 86_400_000;
+  // Weeks start on Monday, as in the chart above and in Stats.
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const weekAgo = monday.getTime();
   const monthAgo = Date.now() - 30 * 86_400_000;
   const thisWeek = sessions.filter((s) => s.startedAt >= weekAgo).reduce((a, s) => a + s.durationSec, 0);
   const thisMonth = sessions.filter((s) => s.startedAt >= monthAgo).reduce((a, s) => a + s.durationSec, 0);
@@ -497,6 +493,7 @@ function GameStats({ game, part }: { game: Game; part: "summary" | "history" }) 
           </div>
           <div className="card">
             <div className="card__title">Recent sessions</div>
+            <div data-morph="height">
             <table className="table">
               <thead>
                 <tr>
@@ -532,6 +529,7 @@ function GameStats({ game, part }: { game: Game; part: "summary" | "history" }) 
                 ))}
               </tbody>
             </table>
+            </div>
             {sessions.length > FEW && (
               <button className="btn btn--ghost btn--sm sessions-more" onClick={() => setAllSessions(!allSessions)}>
                 {allSessions ? "Show fewer" : `Show all ${Math.min(sessions.length, 50)}`}
@@ -768,29 +766,42 @@ export function LaunchDialog({ game, open, onClose }: { game: Game; open: boolea
 export function SessionDialog({ game, open, onClose }: { game: Game; open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
-  // An hour ago, on this PC's clock.
+  // An hour ago, to the last five minutes: days back from today, and the time that day.
   const hourAgo = () => {
     const d = new Date(Date.now() - 3600_000);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    return { back: d.getDate() === new Date().getDate() ? 0 : 1, h: d.getHours(), m: Math.floor(d.getMinutes() / 5) * 5 };
   };
-  const [date, setDate] = useState(hourAgo);
+  const [when, setWhen] = useState(hourAgo);
+  const [saving, setSaving] = useState(false);
+  const dayOf = (back: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - back);
+    return d;
+  };
   const [minutes, setMinutes] = useState(60);
   const [err, setErr] = useState<string | null>(null);
   useFresh(open, () => {
-    setDate(hourAgo());
+    setWhen(hourAgo());
     setMinutes(60);
     setErr(null);
   });
   const save = async () => {
-    if (!date || !(minutes >= 1 && minutes <= 1440)) return setErr("Choose when it started and between 1 and 1440 minutes");
+    if (saving) return;
+    if (!(minutes >= 1 && minutes <= 1440)) return setErr("Choose between 1 and 1440 minutes");
+    const start = dayOf(when.back);
+    start.setHours(when.h, when.m, 0, 0);
+    if (start.getTime() > Date.now()) return setErr("That's still to come so choose an earlier time");
+    setSaving(true);
     try {
-      await api.addManualSession(game.id, new Date(date).getTime(), minutes * 60);
+      await api.addManualSession(game.id, start.getTime(), minutes * 60);
       await qc.invalidateQueries({ queryKey: ["sessions"] });
       await qc.invalidateQueries({ queryKey: qk.games });
       toast({ title: "Session added", tone: "ok" });
       onClose();
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   };
   return (
@@ -802,14 +813,28 @@ export function SessionDialog({ game, open, onClose }: { game: Game; open: boole
       footer={
         <>
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn btn--primary" onClick={save}>Add session</button>
+          <button className="btn btn--primary" disabled={saving} onClick={save}>Add session</button>
         </>
       }
     >
       <div className="split">
         <div className="field">
-          <label htmlFor="ms-start">Started</label>
-          <input id="ms-start" type="datetime-local" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <label htmlFor="ms-day">Started</label>
+          <div className="when">
+            <Select id="ms-day" value={String(when.back)} onChange={(e) => setWhen({ ...when, back: Number(e.target.value) })} aria-label="Day">
+              {Array.from({ length: 60 }, (_, i) => (
+                <option key={i} value={String(i)}>
+                  {i === 0 ? "Today" : i === 1 ? "Yesterday" : dayOf(i).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+                </option>
+              ))}
+            </Select>
+            <Select value={String(when.h)} onChange={(e) => setWhen({ ...when, h: Number(e.target.value) })} aria-label="Hour">
+              {Array.from({ length: 24 }, (_, i) => <option key={i} value={String(i)}>{String(i).padStart(2, "0")}</option>)}
+            </Select>
+            <Select value={String(when.m)} onChange={(e) => setWhen({ ...when, m: Number(e.target.value) })} aria-label="Minute">
+              {Array.from({ length: 12 }, (_, i) => <option key={i} value={String(i * 5)}>{String(i * 5).padStart(2, "0")}</option>)}
+            </Select>
+          </div>
         </div>
         <div className="field">
           <label htmlFor="ms-min">Duration (minutes)</label>
@@ -831,11 +856,23 @@ function GameMedia({ game }: { game: Game }) {
     : game.trailerUrl
       ? [{ kind: "video", url: game.trailerUrl, thumb: game.trailerPoster ?? game.heroUrl ?? "", poster: game.trailerPoster }]
       : [];
-  if (media.length < 2) return null;
+  // Its room is held while Steam answers, so the rest of the page doesn't get pushed down.
+  const waiting = steam.isLoading;
   return (
-    <section style={{ marginTop: 32 }} aria-labelledby="media-h">
-      <h2 id="media-h" className="section-title" style={{ marginBottom: 12 }}>Trailers and screenshots</h2>
-      <MediaViewer media={media} hero={game.heroUrl} />
-    </section>
+    <Fold open={waiting || media.length >= 2}>
+      <section style={{ paddingTop: 32 }} aria-labelledby="media-h">
+        <h2 id="media-h" className="section-title" style={{ marginBottom: 12 }}>Trailers and screenshots</h2>
+        {media.length >= 2 ? (
+          <MediaViewer media={media} hero={game.heroUrl} />
+        ) : (
+          waiting && (
+            <div className="skel-media" role="status" aria-busy="true" aria-label="Loading trailers and screenshots">
+              <span className="skel skel-media__stage" />
+              <span className="skel skel-media__strip" />
+            </div>
+          )
+        )}
+      </section>
+    </Fold>
   );
 }

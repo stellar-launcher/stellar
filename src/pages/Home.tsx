@@ -1,14 +1,18 @@
 import { isBackgroundApp } from "@/utils/library";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Play, EyeOff, Eye, Columns2, Square, Settings2, RotateCcw, Gamepad2, Check, ChevronUp, ChevronDown } from "@/components/icons";
-import { useActivity, useGames, useLaunch, useRunning, useVisibleGames } from "@/hooks/useData";
+import { EyeOff, Eye, Columns2, Square, Settings2, RotateCcw, Gamepad2, Check, ChevronUp, ChevronDown } from "@/components/icons";
+import { useActivity, useGames, useRunning, useVisibleGames } from "@/hooks/useData";
 import { DEFAULT_WIDGETS, useSettings, type HomeWidget } from "@/stores/settings";
 import { GameTile } from "@/components/game/GameTile";
+import { PlayButton } from "@/components/game/PlayButton";
+import { SkelCovers } from "@/components/ui/Skeleton";
+import { rangeFor } from "@/components/stats/period";
 import { FillRow } from "@/components/ui/FillRow";
 import { GameLogo, squareLogo } from "@/components/game/GameLogo";
-import { CachedImage } from "@/components/game/CachedImage";
+import { Swap } from "@/components/ui/Swap";
+import { CachedImage, preloadLogo } from "@/components/game/CachedImage";
 import { GlideImage } from "@/components/game/GlideImage";
 import { EmptyState, IconButton, Stat } from "@/components/ui/Controls";
 import { formatDuration, formatHours, greeting, relativeTime, totalPlaySec } from "@/utils/format";
@@ -168,17 +172,21 @@ function useRecent() {
 /** Jump back in: the last played game, big, with Play and the next few recent games beside it. */
 export function WelcomeWidget({ cinematic = false }: { cinematic?: boolean }) {
   const recent = useRecent();
-  const { games } = useVisibleGames();
-  const launch = useLaunch();
+  const { games, isLoading } = useVisibleGames();
   const nav = useNavigate();
-  const running = new Set(useRunning().data ?? []);
   const includeImported = useSettings((s) => s.s.showImportedPlaytime);
   const ready = useMemo(() => {
     const own = recent.filter((g) => g.installed);
     return own.length ? own : games.filter((g) => g.installed && !isBackgroundApp(g));
   }, [recent, games]);
   const [pick, setPick] = useState<number | null>(null);
+  // Picking another game swaps its logo in place, so the logos are here before the click.
+  useEffect(() => {
+    if (cinematic) ready.slice(0, 8).forEach((g) => g.logoUrl && preloadLogo(g.logoUrl));
+  }, [cinematic, ready]);
   const game: Game | undefined = ready.find((g) => g.id === pick) ?? ready[0];
+  // Still reading the library: its shape is held, instead of saying there's nothing.
+  if (!game && isLoading) return cinematic ? <div className="spot" aria-busy="true" /> : <div className="jump" aria-busy="true"><span className="skel jump__art" /><span className="skel jump__panel" /></div>;
   if (!game) {
     return (
       <EmptyState icon={<Gamepad2 size={24} />} title="Your games will appear here" action={<button className="btn" onClick={() => nav("/library")}>Go to library</button>}>
@@ -186,14 +194,9 @@ export function WelcomeWidget({ cinematic = false }: { cinematic?: boolean }) {
       </EmptyState>
     );
   }
-  const isRunning = running.has(game.id);
   const when = game.lastPlayedAt ? `Played ${relativeTime(game.lastPlayedAt).toLowerCase()}` : "Ready to play";
   const played = totalPlaySec(game, includeImported);
-  const play = (
-    <button className="btn btn--primary btn--lg jump__play" data-morph onClick={() => launch(game)} disabled={isRunning}>
-      <Play size={18} fill="currentColor" /> {isRunning ? "Running" : "Play"}
-    </button>
-  );
+  const play = <PlayButton game={game} className="btn btn--primary btn--lg jump__play" />;
 
   if (cinematic) {
     const shelf = ready.slice(0, 8);
@@ -202,17 +205,19 @@ export function WelcomeWidget({ cinematic = false }: { cinematic?: boolean }) {
         <GlideImage id={game.id} url={game.heroUrl ?? game.coverUrl} className="spot__img" />
         <div className="spot__shade" />
         <div className="spot__body">
-          <div className="spot__game" key={game.id} data-ctx="game" data-ctx-id={game.id}>
-            <div className="jump__when">{when}</div>
-            <Link to={`/game/${game.id}`} className="jump__logo" aria-label={`${game.title}, open its page`}>
-              <GameLogo key={game.logoUrl ?? game.id} url={game.logoUrl} title={game.title} className="hero__logo-wrap hero__logo-wrap--sm" textClassName="hero__title" minRatio={squareLogo(game) ? 1 : undefined} />
-            </Link>
-            <div className="spot__actions">
-              {play}
-              <Link to={`/game/${game.id}`} className="btn btn--lg cine-pill">Game page</Link>
-              {played > 0 && <span className="spot__fact"><RollingNumber value={formatHours(played)} /> played</span>}
+          <Swap id={String(game.id)}>
+            <div className="spot__game" data-ctx="game" data-ctx-id={game.id}>
+              <div className="jump__when">{when}</div>
+              <Link to={`/game/${game.id}`} className="jump__logo" aria-label={`${game.title}, open its page`}>
+                <GameLogo key={game.logoUrl ?? game.id} url={game.logoUrl} title={game.title} className="hero__logo-wrap hero__logo-wrap--sm" textClassName="hero__title" minRatio={squareLogo(game) ? 1 : undefined} />
+              </Link>
+              <div className="spot__actions">
+                {play}
+                <Link to={`/game/${game.id}`} className="btn btn--lg cine-pill">Game page</Link>
+                {played > 0 && <span className="spot__fact"><RollingNumber value={formatDuration(played, { short: true })} /> played</span>}
+              </div>
             </div>
-          </div>
+          </Swap>
           {shelf.length > 1 && (
             <div className="spot__shelf" role="group" aria-label="Recently played">
               {shelf.map((g) => (
@@ -248,14 +253,16 @@ export function WelcomeWidget({ cinematic = false }: { cinematic?: boolean }) {
         <span className="jump__tint" aria-hidden="true">
           <GlideImage id={game.id} url={game.coverUrl ?? game.heroUrl} />
         </span>
-        <div className="jump__game" key={game.id} data-ctx="game" data-ctx-id={game.id}>
-          <span className="jump__when">{when}</span>
-          <Link to={`/game/${game.id}`} className="jump__title">{game.title}</Link>
-          <span className="jump__facts">
-            {played > 0 && <span><RollingNumber value={formatHours(played)} /> played</span>}
-            <span>{platformName(game.source)}</span>
-          </span>
-        </div>
+        <Swap id={String(game.id)}>
+          <div className="jump__game" data-ctx="game" data-ctx-id={game.id}>
+            <span className="jump__when">{when}</span>
+            <Link to={`/game/${game.id}`} className="jump__title">{game.title}</Link>
+            <span className="jump__facts">
+              {played > 0 && <span><RollingNumber value={formatDuration(played, { short: true })} /> played</span>}
+              <span>{platformName(game.source)}</span>
+            </span>
+          </div>
+        </Swap>
         {play}
         {next.length > 0 && (
           <div className="jump__next" role="group" aria-label="Other games you played">
@@ -303,22 +310,28 @@ function RowWidget({ kind }: { kind: "added" | "library" }) {
 
 function StatsWidget() {
   const includeImported = useSettings((s) => s.s.showImportedPlaytime);
-  const { games } = useVisibleGames();
+  const { games, all, isLoading } = useVisibleGames();
   const analytics = useQuery({ queryKey: ["analytics", "home"], queryFn: () => api.analytics(null), enabled: isDesktop }).data;
   const totalSec = games.reduce((a, g) => a + totalPlaySec(g, includeImported), 0);
-  // This week: time played and games count; the backend lists days with play by local date.
-  const from = new Date(Date.now() - 6 * 86_400_000);
-  const since = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, "0")}-${String(from.getDate()).padStart(2, "0")}`;
-  const weekSec = analytics ? analytics.daily.filter((d) => d.day >= since).reduce((a, d) => a + d.sec, 0) : null;
-  const weekGames = analytics?.playedThisWeek ?? 0;
+  // This week as Stats counts it: from Monday, without background apps.
+  const marks = useSettings((s) => s.s.appMarks);
+  const sessions = useQuery({ queryKey: ["sessions", "all", "stats"], queryFn: () => api.listSessions(), enabled: isDesktop, staleTime: 60_000 }).data;
+  const week = useMemo(() => {
+    if (!sessions) return null;
+    const { start, end } = rangeFor("week", 0, Date.now(), Date.now());
+    const apps = new Set(all.filter((g) => isBackgroundApp(g)).map((g) => g.id));
+    const mine = sessions.filter((s) => s.startedAt >= start && s.startedAt < end && !apps.has(s.gameId));
+    return { sec: mine.reduce((a, s) => a + s.durationSec, 0), games: new Set(mine.map((s) => s.gameId)).size };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions, all, marks]);
   return (
     <div className="stats">
-      <Stat label="Games" value={games.length} hint={`${games.filter((g) => g.installed).length} installed`} />
-      <Stat label="Total playtime" value={<RollingNumber value={formatHours(totalSec)} />} />
+      <Stat label="Games" value={isLoading ? "—" : games.length} hint={isLoading ? undefined : `${games.filter((g) => g.installed).length} installed`} />
+      <Stat label="Total playtime" value={isLoading ? "—" : <RollingNumber value={formatHours(totalSec)} />} />
       <Stat
         label="This week"
-        value={weekSec == null ? "—" : weekSec ? formatDuration(weekSec, { short: true }) : "None yet"}
-        hint={weekGames ? `${weekGames} game${weekGames === 1 ? "" : "s"}` : undefined}
+        value={!week ? "—" : week.sec ? formatDuration(week.sec, { short: true }) : "None yet"}
+        hint={week?.games ? `${week.games} game${week.games === 1 ? "" : "s"}` : undefined}
       />
       <Stat label="Sessions tracked" value={analytics?.sessions ?? "—"} hint={analytics?.avgSessionSec ? `Avg ${formatDuration(analytics.avgSessionSec, { short: true })}` : undefined} />
     </div>
@@ -417,7 +430,7 @@ function ForYouWidget() {
   if (!on) return <p className="muted">Turn on Picked for you in Settings to see suggestions</p>;
   if (!enabled) return <p className="muted">Play a few games to get suggestions</p>;
   if (q.isError) return <p className="muted">Couldn't load suggestions</p>;
-  if (!q.data) return <div className="empty" aria-busy="true">Finding games like yours…</div>;
+  if (!q.data) return <SkelCovers count={6} min={170} label="Finding games like yours" />;
   if (!q.data.length) return <p className="muted">No new suggestions right now</p>;
   return (
     <>
@@ -451,7 +464,7 @@ function DiscoverWidget() {
   });
   if (!storeEnabled) return <p className="muted">Turn on the store in Settings to see deals</p>;
   if (q.isError) return <p className="muted">Couldn't load deals</p>;
-  if (!q.data) return <div className="empty" aria-busy="true">Loading deals…</div>;
+  if (!q.data) return <SkelCovers count={5} min={220} wide label="Loading deals" />;
   return (
     <FillRow items={uniqueDeals(q.data)} minItem={220} gap={16} render={(d) => <DealCard deal={d} />} label="Deals" />
   );

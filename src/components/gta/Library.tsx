@@ -23,9 +23,10 @@ import { ConfirmDialog } from "@/components/ui/Dialog";
 import { Chips } from "@/components/ui/Chips";
 import { formatBytes, relativeTime } from "@/utils/format";
 import type { GtaFolder, GtaHub, PwInstalled } from "@/types";
-import { gotVersion, pwUpdate, usePwLatest, gk, useGtaActions } from "./shared";
+import { gotVersion, pwUpdate, usePwLatest, gk, useGtaActions, useWorking, currentProject, during, flipMod, flipFile } from "./shared";
 import { CachedImage } from "@/components/game/CachedImage";
 import { SkelRows } from "@/components/ui/Skeleton";
+import { Swap } from "@/components/ui/Swap";
 import { installNews, ModBusy, ModMarket, openMod, removeNote } from "./ModMarket";
 
 const nameOf = (hub: GtaHub, id: string) =>
@@ -148,19 +149,20 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
   const setOpenMod = (id: string) => navigate(`/gta6/mods/${encodeURIComponent(id)}`);
   const [search, setSearch] = useState("");
   const [remove, setRemove] = useState<{ dir: string; name: string } | null>(null);
-  const [working, setWorking] = useState<string | null>(null);
+  const working = useWorking((s) => s.map);
   const community = useQuery({ queryKey: gk.community, queryFn: () => api.gtaPortwatchMods(false), staleTime: 30 * 60_000 });
   const pw = useQuery({ queryKey: gk.communityInstalled, queryFn: api.gtaPortwatchInstalled });
   const [pwRemove, setPwRemove] = useState<{ id: string; dir: string; name: string; kind: PwInstalled["kind"] } | null>(null);
   const status = useQuery({ queryKey: gk.modStatus, queryFn: () => api.gtaModStatus(false), enabled: hub.mods.length > 0, staleTime: 15 * 60_000 });
   const [checking, setChecking] = useState(false);
   const pwLatest = usePwLatest();
+  /** Read again; done once the lists show what changed. */
   const reload = () => {
-    qc.invalidateQueries({ queryKey: gk.mods });
     qc.invalidateQueries({ queryKey: gk.modStatus });
-    qc.invalidateQueries({ queryKey: gk.communityInstalled });
+    return Promise.all([qc.invalidateQueries({ queryKey: gk.mods }), qc.invalidateQueries({ queryKey: gk.communityInstalled })]);
   };
-  const current = hub.projects.find((p) => p.id === hub.settings.defaultProject);
+  // The build Play starts, picked or played last, so a mod goes where it will be used.
+  const { current } = currentProject(hub);
   const folder = folders.find((f) => f.dir === dirPick) ?? folders.find((f) => current && f.projects.includes(current.id)) ?? folders[0];
   const names = (ids: string[]) => ids.map((id) => nameOf(hub, id)).join(", ");
   const term = search.trim().toLowerCase();
@@ -185,12 +187,12 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
   const updates = hub.mods.filter((m) => outdated(m.id));
   const install = (m: GtaHub["mods"][number]) => {
     if (!folder) return Promise.resolve();
-    setWorking(m.id);
-    return api
-      .gtaModInstallCatalog(m.id, folder.dir)
-      .then(() => { toast({ title: `Successfully updated ${m.name}`, tone: "ok" }); reload(); })
-      .catch(err(`Couldn't get ${m.name}`))
-      .finally(() => setWorking(null));
+    return during(`mod:${m.id}`, "Updating", () =>
+      api
+        .gtaModInstallCatalog(m.id, folder.dir)
+        .then(() => { toast({ title: `Successfully updated ${m.name}`, tone: "ok" }); return reload(); })
+        .catch(err(`Couldn't get ${m.name}`)),
+    );
   };
   const checkNow = () => {
     setChecking(true);
@@ -241,7 +243,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
           <input className="input" type="search" placeholder="Search mods" aria-label="Search mods" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {updates.length > 0 ? (
-          <button className="btn btn--primary" onClick={() => updates.reduce((p, m) => p.then(() => install(m)), Promise.resolve())} disabled={!!working}>
+          <button className="btn btn--primary" onClick={() => updates.reduce<Promise<unknown>>((p, m) => p.then(() => install(m)), Promise.resolve())} disabled={updates.some((m) => working[`mod:${m.id}`])}>
             <Update size={15} /> {updates.length > 1 ? `Update all ${updates.length}` : "Update"}
           </button>
         ) : hub.mods.length > 0 ? (
@@ -254,7 +256,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
         <IconButton label="Open mods folder" onClick={() => a.open(folder.dir)}><FolderOpen size={18} /></IconButton>
       </div>
 
-      <div className="gswap" key={view}>
+      <Swap id={view}>
       {view === "community" ? (
         <ModMarket hub={hub} folder={folder} q={community} term={term} onChange={reload} onOpen={setOpenMod} />
       ) : (
@@ -276,7 +278,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                 const newer = pwUpdate(x, pwLatest);
                 return (
                   <Item
-                    key={`pw-${x.id}-${x.enabled}`}
+                    key={`pw-${x.id}`}
                     off={!x.enabled}
                     icon={(cm?.icon ?? cm?.banner ?? cm?.gallery?.[0] ?? x.icon) ? <span className="litem__art"><CachedImage url={(cm?.icon ?? cm?.banner ?? cm?.gallery?.[0] ?? x.icon)!} alt="" thumb={160} /></span> : <Letter text={pwName(x.id)} />}
                     title={<button className="litem__link linklike" onClick={() => setOpenMod(x.id.replace(/\.here$/, ""))}>{pwName(x.id)}</button>}
@@ -284,15 +286,15 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                     tone={newer ? "ok" : undefined}
                     meta={<span className="mono">{x.version}{x.entries.length > 1 ? `, ${x.entries.length} items` : ""}</span>}
                   >
-                    {newer && (working === x.id ? (
+                    {newer && (working[`mod:pw:${x.id}`] ? (
                       <ModBusy id={`mod:pw:${x.id}`} />
                     ) : (
-                      <button className="btn btn--sm btn--primary" onClick={() => { setWorking(x.id); api.gtaPortwatchInstall(x.id, folder.dir, true).then((r) => { toast(installNews({ id: x.id, name: pwName(x.id), page: cm?.page }, r, true)); gotVersion(qc, x.id, r); reload(); }).catch(err(`Couldn't update ${pwName(x.id)}`)).finally(() => setWorking(null)); }}>Update</button>
+                      <button className="btn btn--sm btn--primary" onClick={() => void during(`mod:pw:${x.id}`, "Updating", () => api.gtaPortwatchInstall(x.id, folder.dir, true).then((r) => { toast(installNews({ id: x.id, name: pwName(x.id), page: cm?.page }, r, true)); gotVersion(qc, x.id, r); return reload(); }).catch(err(`Couldn't update ${pwName(x.id)}`)))}>Update</button>
                     ))}
                     <span className="litem__size">{formatBytes(x.bytes)}</span>
                     <IconButton size="sm" label={`Remove ${pwName(x.id)}`} onClick={() => setPwRemove({ id: x.id, dir: folder.dir, name: pwName(x.id), kind: x.kind })}><Trash size={16} /></IconButton>
                     {x.kind === "mod" ? (
-                      <Switch checked={x.enabled} label={`${pwName(x.id)} ${x.enabled ? "on" : "off"}`} onChange={(v) => api.gtaPortwatchToggle(x.id, folder.dir, v).then(reload).catch(err("Couldn't change it"))} />
+                      <Switch checked={x.enabled} label={`${pwName(x.id)} ${x.enabled ? "on" : "off"}`} onChange={(v) => void flipMod(qc, x, v).then(reload, (e) => { err("Couldn't change it")(e); void reload(); })} />
                     ) : x.kind !== "vise" ? (
                       <button className="btn btn--sm" onClick={() => void openMod(x.id, toast)}>{x.kind === "files" ? "Open folder" : "Open"}</button>
                     ) : null}
@@ -305,7 +307,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                 const old = t.cat ? outdated(t.cat.id) : false;
                 return (
                   <Item
-                    key={m.name + m.enabled}
+                    key={m.name}
                     off={!m.enabled}
                     icon={t.cat ? <Letter text={t.title} /> : m.isDir ? <Folder size={20} /> : <PuzzlePiece size={20} />}
                     title={t.title}
@@ -319,7 +321,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                     }
                   >
                     {old && t.cat && (
-                      working === t.cat.id ? (
+                      working[`mod:${t.cat.id}`] ? (
                         <ModBusy id={`mod:${t.cat.id}`} />
                       ) : (
                         <button className="btn btn--sm btn--primary" onClick={() => install(t.cat!)}>Update</button>
@@ -327,7 +329,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
                     )}
                     <span className="litem__size">{formatBytes(m.bytes)}</span>
                     <IconButton size="sm" label={`Remove ${m.name}`} onClick={() => setRemove({ dir: folder.dir, name: m.name })}><Trash size={16} /></IconButton>
-                    <Switch checked={m.enabled} label={`${t.title} ${m.enabled ? "on" : "off"}`} onChange={(v) => api.gtaModToggle(folder.dir, m.name, v).then(reload).catch(err("Couldn't change it"))} />
+                    <Switch checked={m.enabled} label={`${t.title} ${m.enabled ? "on" : "off"}`} onChange={(v) => void flipFile(qc, folder.dir, m.name, v).then(reload, (e) => { err("Couldn't change it")(e); void reload(); })} />
                   </Item>
                 );
               })}
@@ -335,7 +337,7 @@ export function ModsTab({ hub }: { hub: GtaHub }) {
           </div>
         )
       )}
-      </div>
+      </Swap>
       <p className="gfoot">Only add mods from people you trust</p>
       <ConfirmDialog
         open={!!pwRemove}
@@ -377,6 +379,7 @@ function FolderRow({ f }: { f: GtaFolder }) {
   const [size, setSize] = useState<number | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [clear, setClear] = useState(false);
+  const clearing = useWorking((s) => !!s.map[`clear:${f.path}`]);
   const measure = () => {
     setMeasuring(true);
     api.gtaFolderSize(f.path).then(setSize).catch(err("Couldn't measure it")).finally(() => setMeasuring(false));
@@ -392,7 +395,7 @@ function FolderRow({ f }: { f: GtaFolder }) {
         {f.kind !== "game" && f.exists && (
           <button className="btn btn--ghost btn--sm" onClick={measure} disabled={measuring}>{measuring ? "Measuring…" : size != null ? formatBytes(size) : "Size"}</button>
         )}
-        {f.kind === "cache" && f.exists && <button className="btn btn--ghost btn--sm" onClick={() => setClear(true)}>Clear</button>}
+        {f.kind === "cache" && f.exists && <button className="btn btn--ghost btn--sm" disabled={clearing} onClick={() => setClear(true)}>{clearing ? "Clearing" : "Clear"}</button>}
         <button className="btn btn--sm" onClick={() => a.open(f.path)}>Open</button>
       </div>
       <ConfirmDialog
@@ -403,7 +406,7 @@ function FolderRow({ f }: { f: GtaFolder }) {
         onCancel={() => setClear(false)}
         onConfirm={() => {
           setClear(false);
-          api.gtaClearCache(f.path).then(() => { toast({ title: "Shader cache cleared", tone: "ok" }); setSize(null); qc.invalidateQueries({ queryKey: gk.folders }); }).catch(err("Couldn't clear it"));
+          void during(`clear:${f.path}`, "Clearing", () => api.gtaClearCache(f.path).then(() => { toast({ title: "Shader cache cleared", tone: "ok" }); setSize(null); qc.invalidateQueries({ queryKey: ["gta", "size"] }); return qc.invalidateQueries({ queryKey: gk.folders }); }).catch(err("Couldn't clear it")));
         }}
       />
     </div>

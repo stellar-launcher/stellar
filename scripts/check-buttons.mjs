@@ -96,7 +96,12 @@ async function check(page, name, scope, sizes, scales, least = 1) {
   for (const [w, h] of sizes) {
     await page.size(w, h);
     for (const scale of scales) {
-      const { n, bad } = await page.run(outOfReach, scope, scale);
+      let { n, bad } = await page.run(outOfReach, scope, scale);
+      // A busy PC can need a moment longer to show them.
+      for (let i = 0; i < 6 && n < least; i++) {
+        await wait(400);
+        ({ n, bad } = await page.run(outOfReach, scope, scale));
+      }
       checks++;
       const at = `${name}, ${w}x${h} at ${scale * 100}%`;
       if (n < least) problems.push(`${at}: ${n} buttons, expected at least ${least}`);

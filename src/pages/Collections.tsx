@@ -7,7 +7,7 @@ import { useCollections, useVisibleGames, qk } from "@/hooks/useData";
 import { api, isDesktop } from "@/services/api";
 import { collectionGames } from "@/utils/library";
 import { GameCover } from "@/components/game/GameCover";
-import { Dialog, ConfirmDialog } from "@/components/ui/Dialog";
+import { Dialog, ConfirmDialog, useFresh } from "@/components/ui/Dialog";
 import { Menu } from "@/components/ui/Menu";
 import { EmptyState, IconButton } from "@/components/ui/Controls";
 import { useUi } from "@/stores/ui";
@@ -193,7 +193,7 @@ export function CollectionView({ collection: c, shown, all, body }: { collection
         body
       )}
 
-      {edit && <CollectionDialog collection={c} smart={c.isSmart} onClose={() => setEdit(false)} />}
+      <CollectionDialog open={edit} collection={c} smart={c.isSmart} onClose={() => setEdit(false)} />
       <AddGamesDialog open={addOpen} collection={c} onClose={() => setAddOpen(false)} />
       <ConfirmDialog
         open={del}
@@ -334,7 +334,7 @@ function defaultCondition(field: SmartCondition["field"]): SmartCondition {
   }
 }
 
-export function CollectionDialog({ collection, smart, onClose }: { collection: Collection | null; smart: boolean; onClose: () => void }) {
+export function CollectionDialog({ open, collection, smart, onClose }: { open: boolean; collection: Collection | null; smart: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useUi((s) => s.toast);
   const nav = useNavigate();
@@ -342,12 +342,21 @@ export function CollectionDialog({ collection, smart, onClose }: { collection: C
   const [desc, setDesc] = useState(collection?.description ?? "");
   const [rules, setRules] = useState<SmartRules>(collection?.rules ?? { match: "all", conditions: [{ field: "installed", value: true }] });
   const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  useFresh(open, () => {
+    setName(collection?.name ?? "");
+    setDesc(collection?.description ?? "");
+    setRules(collection?.rules ?? { match: "all", conditions: [{ field: "installed", value: true }] });
+    setErr(null);
+  });
 
   const save = async () => {
+    if (saving) return;
     if (!name.trim()) {
       setErr("Give the collection a name");
       return;
     }
+    setSaving(true);
     try {
       const r = smart ? rules : null;
       if (collection) await api.updateCollection(collection.id, name, desc || null, r);
@@ -360,20 +369,22 @@ export function CollectionDialog({ collection, smart, onClose }: { collection: C
       onClose();
     } catch (e) {
       toast({ title: (e as Error).message, tone: "danger" });
+    } finally {
+      setSaving(false);
     }
   };
   const setCond = (i: number, c: SmartCondition) => setRules({ ...rules, conditions: rules.conditions.map((x, j) => (j === i ? c : x)) });
 
   return (
     <Dialog
-      open
+      open={open}
       onClose={onClose}
       wide={smart}
       title={collection ? "Edit collection" : smart ? "New smart collection" : "New collection"}
       footer={
         <>
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn btn--primary" onClick={save}>{collection ? "Save" : "Create"}</button>
+          <button className="btn btn--primary" disabled={saving} onClick={save}>{collection ? "Save" : "Create"}</button>
         </>
       }
     >

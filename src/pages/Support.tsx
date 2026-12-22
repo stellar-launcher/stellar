@@ -6,6 +6,7 @@ import { api, isDesktop } from "@/services/api";
 import { qk } from "@/hooks/useData";
 import { useUi } from "@/stores/ui";
 import { Dialog } from "@/components/ui/Dialog";
+import { Fold } from "@/components/ui/Fold";
 import { EmptyState, Switch } from "@/components/ui/Controls";
 import { formatBytes } from "@/utils/format";
 import { SkelLines } from "@/components/ui/Skeleton";
@@ -101,13 +102,7 @@ export function SupportPage() {
           </h2>
           <div className="faq">
             {FAQ.map((f) => (
-              <details key={f.q} className="faq__item">
-                <summary>
-                  {f.q}
-                  <ChevronDown size={16} aria-hidden="true" />
-                </summary>
-                <p>{f.a}</p>
-              </details>
+              <Question key={f.q} q={f.q} a={f.a} />
             ))}
           </div>
         </section>
@@ -233,5 +228,20 @@ function DiagnosticsDialog({ onClose }: { onClose: () => void }) {
         {report.isLoading ? <SkelLines count={10} widths={[40, 62, 54, 70, 48, 66, 58, 74, 44, 60]} /> : report.isError ? (report.error as Error).message : report.data}
       </pre>
     </Dialog>
+  );
+}
+
+function Question({ q, a }: { q: string; a: (typeof FAQ)[number]["a"] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="faq__item" data-open={open || undefined}>
+      <button type="button" className="faq__q" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {q}
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <Fold open={open}>
+        <p>{a}</p>
+      </Fold>
+    </div>
   );
 }

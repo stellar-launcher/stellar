@@ -80,6 +80,9 @@ pub fn drive_roots() -> Vec<PathBuf> {
 
 /// Recursive directory size with a file-count cap so huge folders can't stall a scan.
 pub fn dir_size(path: &Path, cap_files: usize) -> Option<i64> {
+    if !path.is_dir() {
+        return None;
+    }
     let mut total: u64 = 0;
     let mut count = 0usize;
     let mut stack = vec![path.to_path_buf()];

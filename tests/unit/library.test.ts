@@ -88,3 +88,8 @@ describe("smart collections", () => {
     expect(collectionGames(col, [short, long, h, m])).toEqual([long, short]);
   });
 });
+
+it("release dates sort by when they are, not by their letters", () => {
+  const g = ["10 Dec, 2020", "9 May, 2011", "Q4 2025", "Coming soon", null].map((releaseDate, i) => game({ title: `G${i}`, releaseDate }));
+  expect(sortGames(g, "release").map((x) => x.releaseDate)).toEqual(["Q4 2025", "10 Dec, 2020", "9 May, 2011", "Coming soon", null]);
+});

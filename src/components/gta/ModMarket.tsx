@@ -24,7 +24,7 @@ import { CachedImage, preloadImage } from "@/components/game/CachedImage";
 import { SkelRows } from "@/components/ui/Skeleton";
 import { formatDate, relativeTime } from "@/utils/format";
 import type { GtaHub, GtaModFolder, PwInstall, PwInstalled, PwMod } from "@/types";
-import { gk, gotVersion, HubBack, pwUpdate, useGtaProgress, usePwLatest } from "./shared";
+import { gk, gotVersion, HubBack, pwUpdate, useGtaProgress, usePwLatest, useWorking, during, flipMod } from "./shared";
 import { Notes } from "./Projects";
 
 type Sort = "loved" | "new" | "updated";
@@ -80,7 +80,7 @@ function ViseAsk({ mk }: { mk: Market }) {
 function useMarket(hub: GtaHub, folder: GtaModFolder | undefined, onChange: () => void) {
   const toast = useUi((s) => s.toast);
   const qc = useQueryClient();
-  const [working, setWorking] = useState<string | null>(null);
+  const working = useWorking((s) => s.map);
   const navigate = useNavigate();
   const latest = usePwLatest(!!folder);
   const installed = useQuery({ queryKey: gk.communityInstalled, queryFn: api.gtaPortwatchInstalled, enabled: !!folder });
@@ -96,26 +96,28 @@ function useMarket(hub: GtaHub, folder: GtaModFolder | undefined, onChange: () =
       return;
     }
     setAsk(null);
-    setWorking(m.id);
-    api
-      .gtaPortwatchInstall(m.id, folder.dir, vise)
-      .then((r) => {
-        if (r.kind === "vise") return setAsk({ m, build: r.build });
-        toast(installNews(m, r, !!mine(m.id)));
-        gotVersion(qc, m.id, r);
-        onChange();
-        void installed.refetch();
-      })
-      .catch((e) => toast({ title: `Couldn't get ${m.name}`, body: String((e as Error)?.message ?? e), tone: "danger" }))
-      .finally(() => setWorking(null));
+    // "Installing" until the list knows about it, so the button never offers it again in between.
+    void during(`mod:pw:${m.id}`, "Installing", () =>
+      api
+        .gtaPortwatchInstall(m.id, folder.dir, vise)
+        .then(async (r) => {
+          if (r.kind === "vise") return setAsk({ m, build: r.build });
+          toast(installNews(m, r, !!mine(m.id)));
+          gotVersion(qc, m.id, r);
+          onChange();
+          await installed.refetch();
+        })
+        .catch((e) => toast({ title: `Couldn't get ${m.name}`, body: String((e as Error)?.message ?? e), tone: "danger" })),
+    );
   };
   /** Its own launcher or setup, or the folder of one that goes in by hand. */
   const open = (m: PwMod) => openMod(m.id, toast);
   /** On or off: everything the mod put in the folder moves together. */
   const toggle = (m: PwMod, on: boolean) => {
     if (!folder) return;
-    api
-      .gtaPortwatchToggle(m.id, folder.dir, on)
+    const x = mine(m.id);
+    if (!x) return;
+    void flipMod(qc, x, on)
       .then(() => {
         onChange();
         void installed.refetch();
@@ -171,7 +173,7 @@ function ActionButton({ m, mk, size = "sm" }: { m: PwMod; mk: Market; size?: "sm
 }
 
 function InstallButton({ m, mk, size, cls, label }: { m: PwMod; mk: Market; size: "sm" | "md" | "lg"; cls: string; label: string }) {
-  if (mk.working === m.id) return <ModBusy id={`mod:pw:${m.id}`} className={`btn ${size === "sm" ? "btn--sm " : size === "lg" ? "btn--lg " : ""}`} />;
+  if (mk.working[`mod:pw:${m.id}`]) return <ModBusy id={`mod:pw:${m.id}`} className={`btn ${size === "sm" ? "btn--sm " : size === "lg" ? "btn--lg " : ""}`} />;
   return (
     <button className={cls} onClick={(e) => { e.stopPropagation(); mk.install(m); }}>
       {size !== "sm" && <DownloadSimple size={14} weight="bold" />} {label}

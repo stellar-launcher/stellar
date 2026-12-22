@@ -17,6 +17,9 @@ export function applyAppearance(s: Settings) {
   const accent = theme === "light" && s.accent.toLowerCase() === "#e5e5e5" ? "#18181b" : s.accent;
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--accent-contrast", contrastText(accent));
+  // For what lies on dark artwork whatever the theme.
+  root.style.setProperty("--accent-on-art", s.accent);
+  root.style.setProperty("--accent-on-art-contrast", contrastText(s.accent));
   root.style.setProperty("--ui-scale", String(s.uiScale));
   root.style.setProperty("--font-scale", String(s.fontScale));
 }

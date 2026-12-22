@@ -9,6 +9,7 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -279,7 +280,7 @@ pub async fn game_extras(app: &AppHandle, id: i64) -> AppResult<GameExtras> {
         db::get_game(&conn, id)?.ok_or_else(|| AppError::msg("Game not found"))?
     };
     let http = &state.http;
-    let steam_id = if game.source == "steam" { Some(game.source_id.clone()) } else { steam_search(http, &game.title).await };
+    let steam_id = if game.source == "steam" { Some(game.source_id.clone()) } else { steam_search(http, &game.title, &AtomicBool::new(false)).await };
     let steam = match &steam_id {
         Some(a) => from_steam(http, a).await,
         None => None,
