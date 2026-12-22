@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// Where Stellar learns about updates. A build can point elsewhere to try one out, see docs/RELEASING.md.
+/// Where Stellar learns about updates. A build can point elsewhere to try one out.
 const STABLE_URL: &str = match option_env!("STELLAR_UPDATE_URL") {
     Some(u) => u,
     None => "https://github.com/stellar-launcher/stellar/releases/latest/download/latest.json",

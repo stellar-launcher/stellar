@@ -191,6 +191,14 @@ impl Source {
             _ => format!("https://github.com/{}", self.repo),
         }
     }
+
+    /// What the player knows the host as, for messages.
+    pub fn host_name(&self) -> &str {
+        match self.host.as_str() {
+            "gitea" => self.base.as_deref().unwrap_or("https://git.gtahub.st").trim_start_matches("https://").trim_end_matches('/'),
+            _ => "GitHub",
+        }
+    }
 }
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -1226,7 +1234,7 @@ async fn releases(app: &AppHandle, src: &Source, force: bool) -> AppResult<Vec<R
         RELEASES.lock().unwrap().insert(url.clone(), (now_ms(), list.clone()));
         save_release_cache(app, &url, CachedReleases { at: now_ms(), etag, list: list.clone() });
     };
-    let host = if github { "GitHub" } else { "git.gtahub.st" };
+    let host = src.host_name();
     let http = app.state::<AppState>().http.clone();
     let mut req = http.get(&url).header("Accept", "application/vnd.github+json").timeout(Duration::from_secs(20));
     if let Some(e) = cached.as_ref().and_then(|c| c.etag.clone()) {
@@ -2547,13 +2555,13 @@ pub(crate) fn looks_wide(b: &[u8]) -> bool {
         return true;
     }
     let n = b.len().min(1024) / 2 * 2;
-    n >= 16 && b[..n].chunks_exact(2).filter(|c| c[1] == 0 && c[0] != 0).count() * 10 >= (n / 2) * 8
+    n >= 16 && b[..n].as_chunks::<2>().0.iter().filter(|c| c[1] == 0 && c[0] != 0).count() * 10 >= (n / 2) * 8
 }
 
 /// A piece of a log as text, UTF-16 or UTF-8.
 pub(crate) fn log_text(b: &[u8], wide: bool) -> String {
     if wide {
-        let w: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let w: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         String::from_utf16_lossy(&w).trim_start_matches('\u{FEFF}').to_string()
     } else {
         String::from_utf8_lossy(b).trim_start_matches('\u{FEFF}').to_string()
@@ -3270,6 +3278,37 @@ fn shell_line(parts: &[String]) -> String {
     format!("/s /c \"{}\"", parts.iter().map(quoted).collect::<Vec<_>>().join(" "))
 }
 
+/// Builds' own scripts run under Windows' usual rule for developers: local ones run, unsigned downloads don't.
+pub(crate) const SCRIPT_POLICY: &str = "RemoteSigned";
+
+/// Uses SCRIPT_POLICY whatever policy a catalog or a build added earlier asks for.
+fn usual_policy(program: &str, args: &mut [String]) {
+    let name = program.to_lowercase();
+    if !name.ends_with("powershell.exe") && !name.ends_with("pwsh.exe") {
+        return;
+    }
+    if let Some(at) = args.iter().position(|a| a.eq_ignore_ascii_case("-ExecutionPolicy")) {
+        if let Some(v) = args.get_mut(at + 1) {
+            *v = SCRIPT_POLICY.into();
+        }
+    }
+}
+
+/// Says how to go on when Windows would refuse a script because it was downloaded by hand.
+pub(crate) fn script_allowed(cmd: &std::process::Command) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        let mut args = cmd.get_args();
+        let script = args.find(|a| a.eq_ignore_ascii_case("-File")).and_then(|_| args.next()).map(Path::new);
+        if let Some(s) = script.filter(|s| crate::win::from_internet(s)) {
+            let name = s.file_name().unwrap_or_default().to_string_lossy();
+            return Err(AppError::msg(format!("Windows blocks {name} because it was downloaded. Right click it, choose Properties, tick Unblock and try again")));
+        }
+    }
+    let _ = cmd;
+    Ok(())
+}
+
 /// Builds the process for a command template; env variables pointing at missing project paths are dropped.
 fn build_cmd(c: &Cmd, ctx: &Ctx, cwd: &Path, extra_args: &str, extra_env: &BTreeMap<String, String>) -> std::process::Command {
     let program = ctx.expand(&c.program);
@@ -3278,7 +3317,8 @@ fn build_cmd(c: &Cmd, ctx: &Ctx, cwd: &Path, extra_args: &str, extra_env: &BTree
     // Some tools set this to stop cmd.exe running scripts from the current folder; builds rely on their own scripts.
     cmd.env_remove("NoDefaultCurrentDirectoryInExePath");
     let args = c.args.iter().map(|a| (a, ctx.expand(a))).filter(|(a, v)| !v.is_empty() || a.is_empty()).map(|(_, v)| v);
-    let args: Vec<String> = args.chain(crate::launcher::split_args(extra_args)).collect();
+    let mut args: Vec<String> = args.chain(crate::launcher::split_args(extra_args)).collect();
+    usual_policy(&program, &mut args);
     match args.iter().position(|a| a.eq_ignore_ascii_case("/c")).filter(|_| program.to_lowercase().ends_with("cmd.exe")) {
         #[cfg(windows)]
         Some(at) => {
@@ -3348,6 +3388,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
     let ctx = Ctx::new(&st.settings, Some(&i.dir));
     let cwd = PathBuf::from(&i.dir);
     let mut cmd = build_cmd(&p.launch, &ctx, &cwd, &i.extra_args, &i.env);
+    script_allowed(&cmd)?;
     // The hub's settings that a build's script only takes as launch variables; the player's own win.
     for (k, v) in gamecfg::launch_env(&id, &st.settings) {
         if !i.env.contains_key(&k) {
@@ -3493,7 +3534,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
                         }
                     }
                 }
-                if tick % 5 == 0 && !caches.is_empty() {
+                if tick.is_multiple_of(5) && !caches.is_empty() {
                     let newest = caches.iter().filter_map(|c| cache_stamp(c)).max();
                     let recent = newest.and_then(|t| t.elapsed().ok()).map(|e| e.as_secs() < 12).unwrap_or(false);
                     quiet_build = recent && newest > cache_start;
@@ -3521,7 +3562,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
                 let (status, playing, game_wins) = rw.step(&moment, &watch_hints, launcher_pid.is_some());
                 let seen = rw.seen;
                 // What the watch sees, logged every few seconds early on, to debug a wrong Play button.
-                if tick % 3 == 0 && tick <= 600 {
+                if tick.is_multiple_of(3) && tick <= 600 {
                     let ws: Vec<String> = wins.iter().map(|w| format!("{:?} big={} min={} owned={}", w.title.chars().take(60).collect::<String>(), w.big, w.minimised, w.owned)).collect();
                     log::info!(
                         "gta watch {id3} t={tick}s: pids={} alive={} window={} ({}s) status={:?} playing={playing} done={} in_game={} new_lines={} wins=[{}]",
@@ -3532,7 +3573,7 @@ async fn launch(app: AppHandle, id: String, server: Option<multiplayer::Online>)
                     game_wins.shown.iter().for_each(|w| extras::set_game_icon(&icon_dir, *w));
                 }
                 // "Full screen", also when it's changed while the game runs.
-                if tick % 4 == 0 {
+                if tick.is_multiple_of(4) {
                     let now = load_state(&app3).settings.window_mode;
                     if now != window_mode {
                         if now != "fullscreen" {
@@ -3712,6 +3753,10 @@ pub(crate) async fn auto_setup(app: &AppHandle, p: &Project, i: &Installed, st: 
     progress(app, &p.id, "setup", 0, 0, Some(format!("Setting up {}", p.name)));
     let ctx = Ctx::new(&st.settings, Some(&i.dir));
     let mut cmd = build_cmd(&setup, &ctx, Path::new(&i.dir), "", &BTreeMap::new());
+    if let Err(e) = script_allowed(&cmd) {
+        progress(app, &p.id, "error", 0, 0, None);
+        return Err(e);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -3755,19 +3800,36 @@ pub(crate) async fn auto_setup(app: &AppHandle, p: &Project, i: &Installed, st: 
     Ok(true)
 }
 
+/// A program and everything it started, the ones furthest down first.
+fn tree_of(pid: u32, all: &[(u32, Option<u32>, u64)]) -> Vec<u32> {
+    let started = |p: u32| all.iter().find(|x| x.0 == p).map(|x| x.2);
+    let mut tree = vec![pid];
+    let mut at = 0;
+    while at < tree.len() {
+        let (parent, since) = (tree[at], started(tree[at]));
+        // Windows reuses numbers: a program older than its parent was started by another one.
+        let children = all.iter().filter(|x| x.1 == Some(parent) && since.is_none_or(|s| x.2 >= s) && !tree.contains(&x.0)).map(|x| x.0).collect::<Vec<_>>();
+        tree.extend(children);
+        at += 1;
+    }
+    tree.reverse();
+    tree
+}
+
+/// Ends a program and everything it started.
+fn end_tree(pid: u32) {
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    let all: Vec<_> = sys.processes().iter().map(|(id, p)| (id.as_u32(), p.parent().map(|x| x.as_u32()), p.start_time())).collect();
+    let pids: Vec<_> = tree_of(pid, &all).into_iter().map(sysinfo::Pid::from_u32).collect();
+    crate::launcher::end_processes(&pids);
+}
+
 #[tauri::command(async)]
 pub fn gta_stop(app: AppHandle, id: String) -> AppResult<()> {
     let pid = RUNNING.lock().unwrap().get(&id).map(|r| r.pid).ok_or_else(|| AppError::msg("It isn't running"))?;
     STOPPED.lock().unwrap().insert(id.clone());
-    let mut c = std::process::Command::new("taskkill");
-    c.args(["/PID", &pid.to_string(), "/T", "/F"]);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(CREATE_NO_WINDOW);
-    }
-    c.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    let _ = c.status();
+    end_tree(pid);
     // The script may have ended already while the game it started keeps running: close that too.
     let st = load_state(&app);
     let own = st.installed.get(&id).map(|i| i.dir.clone()).into_iter().chain(check_game(&st.settings).dir);
@@ -3776,7 +3838,7 @@ pub fn gta_stop(app: AppHandle, id: String) -> AppResult<()> {
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet));
     for p in sys.processes().values() {
         if p.exe().map(|e| is_play_exe(&e.to_string_lossy().to_lowercase(), &dirs)).unwrap_or(false) {
-            p.kill();
+            crate::launcher::end_processes(&[p.pid()]);
         }
     }
     Ok(())
@@ -3980,6 +4042,7 @@ async fn run_tool(app: &AppHandle, id: &str, which: &str) -> AppResult<()> {
     }
     let ctx = Ctx::new(&st.settings, Some(&i.dir));
     let mut cmd = build_cmd(&c, &ctx, Path::new(&i.dir), "", &BTreeMap::new());
+    script_allowed(&cmd)?;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -4607,7 +4670,7 @@ pub async fn gta_mods(app: AppHandle) -> AppResult<Vec<ModFolder>> {
             let mut items = list_mod_items(&d, true);
             items.extend(list_mod_items(&disabled_dir(&d), false));
             drop_written(&mut items);
-            items.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+            items.sort_by_key(|a| a.name.to_lowercase());
             ModFolder { exists: d.is_dir(), dir: d.to_string_lossy().into_owned(), projects, items }
         })
         .collect())
@@ -5566,7 +5629,7 @@ mod play_exe_tests {
     fn a_packaged_copy_of_appdata_is_the_same_folder() {
         let dirs = vec![r"c:\users\a\appdata\local\app.stellar.launcher\gta6\projects\larpcity\".to_string()];
         assert!(super::is_play_exe(r"c:\users\a\appdata\local\app.stellar.launcher\gta6\projects\larpcity\bin\larp.exe", &dirs));
-        assert!(super::is_play_exe(r"c:\users\a\appdata\local\packages\claude_pzs8sxrjxfjjc\localcache\local\app.stellar.launcher\gta6\projects\larpcity\bin\larp.exe", &dirs));
+        assert!(super::is_play_exe(r"c:\users\a\appdata\local\packages\some.app_8wekyb3d8bbwe\localcache\local\app.stellar.launcher\gta6\projects\larpcity\bin\larp.exe", &dirs));
         assert!(!super::is_play_exe(r"c:\users\a\appdata\local\app.stellar.launcher\gta6\projects\vodka\vodka.exe", &dirs));
         assert!(!super::is_play_exe(r"c:\users\a\appdata\local\app.stellar.launcher\gta6\projects\larpcity\bin\updater.exe", &dirs));
     }

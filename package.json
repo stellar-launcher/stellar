@@ -1,7 +1,7 @@
 {
   "name": "stellar",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "GPL-3.0-only",
   "description": "Stellar: one launcher for every PC game you own.",
   "type": "module",
@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "check:buttons": "node scripts/check-buttons.mjs",
     "icons": "node scripts/gen-icons.mjs",
     "tauri": "tauri",
     "app:dev": "tauri dev",

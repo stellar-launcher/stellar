@@ -12,7 +12,7 @@ fn gaming_roots() -> Vec<PathBuf> {
         // .GamingRoot: "RGBX" + u32 count + UTF-16LE null-terminated relative paths.
         if let Ok(bytes) = std::fs::read(drive.join(".GamingRoot")) {
             if bytes.len() > 8 && &bytes[0..4] == b"RGBX" {
-                let words: Vec<u16> = bytes[8..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                let words: Vec<u16> = bytes[8..].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
                 for part in words.split(|w| *w == 0) {
                     if part.is_empty() {
                         continue;

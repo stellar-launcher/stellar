@@ -94,27 +94,13 @@ fn open_uri(uri: &str) -> AppResult<()> {
 /// Starts a program that asks for administrator rights, through Windows' own question.
 #[cfg(windows)]
 fn start_as_admin(cmd: &Command) -> Result<(), i32> {
-    use std::os::windows::ffi::OsStrExt;
+    use crate::win::{arg_line, wide};
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
-    // Quoted the way programs read their arguments back: backslashes before a quote count double.
-    let quote = |a: &str| {
-        let mut out = String::from("\"");
-        let mut slashes = 0;
-        for c in a.chars() {
-            if c == '"' {
-                out.push_str(&"\\".repeat(slashes + 1));
-            }
-            slashes = if c == '\\' { slashes + 1 } else { 0 };
-            out.push(c);
-        }
-        out + &"\\".repeat(slashes) + "\""
-    };
-    let args: Vec<String> = cmd.get_args().map(|a| quote(&a.to_string_lossy())).collect();
-    let (file, args) = (wide(cmd.get_program()), wide(args.join(" ").as_ref()));
-    let dir = wide(cmd.get_current_dir().unwrap_or(std::path::Path::new("")).as_os_str());
+    let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy()).collect();
+    let (file, args) = (wide(cmd.get_program()), wide(arg_line(&args)));
+    let dir = wide(cmd.get_current_dir().unwrap_or(std::path::Path::new("")));
     // SAFETY: every string is NUL-terminated and lives across the call.
-    let code = unsafe { ShellExecuteW(std::ptr::null_mut(), wide("runas".as_ref()).as_ptr(), file.as_ptr(), args.as_ptr(), dir.as_ptr(), SW_SHOWNORMAL) } as isize;
+    let code = unsafe { ShellExecuteW(std::ptr::null_mut(), wide("runas").as_ptr(), file.as_ptr(), args.as_ptr(), dir.as_ptr(), SW_SHOWNORMAL) } as isize;
     if code > 32 { Ok(()) } else { Err(code as i32) }
 }
 
@@ -309,7 +295,7 @@ pub fn start_monitor(app: AppHandle) {
             let (mut outside, mut looked) = (Outside::default(), std::time::Instant::now());
             let mut unwritten: HashMap<i64, u64> = HashMap::new();
             loop {
-                if tick % 8 == 0 {
+                if tick.is_multiple_of(8) {
                     w = watch_list(&app);
                 }
                 tick += 1;
@@ -441,13 +427,15 @@ pub fn stop(app: &AppHandle, id: i64, force: bool) -> AppResult<bool> {
 }
 
 pub(crate) fn end_processes(pids: &[sysinfo::Pid]) {
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::Some(pids), true, ProcessRefreshKind::nothing());
-    for p in pids.iter().filter_map(|pid| sys.process(*pid)) {
-        if !p.kill() {
-            log::warn!("couldn't end process {}", p.pid());
+    // Not sysinfo's own kill, which runs a hidden taskkill for each.
+    #[cfg(windows)]
+    for pid in pids {
+        if let Err(e) = crate::win::end_process(pid.as_u32()) {
+            log::warn!("couldn't end process {pid}: {e}");
         }
     }
+    #[cfg(not(windows))]
+    let _ = pids;
 }
 
 /// Asks these programs' main windows to close, as their X does. Returns how many were asked.

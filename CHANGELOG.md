@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Fixed setup getting stuck because the button was off the screen
+- Stellar now fits on small screens
+- Made it less likely that Windows Defender flags Stellar by mistake
+- Updated the LarpCity download
+- Clearer help when Windows blocks a build
+
 ## 1.0.0
 
 The first public version of Stellar.

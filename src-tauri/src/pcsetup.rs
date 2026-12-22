@@ -105,44 +105,49 @@ fn is_admin() -> bool {
 
 /// Runs a program with administrator rights through Windows' prompt; returns its exit code, 1223 if declined.
 fn elevated(program: &Path, args: &[&str]) -> AppResult<i32> {
-    let q = |s: &str| format!("'{}'", s.replace('\'', "''"));
-    let list = if args.is_empty() { String::new() } else { format!(" -ArgumentList {}", args.iter().map(|a| q(a)).collect::<Vec<_>>().join(",")) };
-    let script = format!(
-        "try {{ $p = Start-Process -FilePath {}{list} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop }} catch {{ exit 1223 }}; if (-not $p) {{ exit 1223 }}; exit $p.ExitCode",
-        q(&program.to_string_lossy())
-    );
-    let status = quiet(std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]))
-        .status()
-        .map_err(|e| AppError::msg(format!("Couldn't ask Windows for permission: {e}")))?;
-    Ok(status.code().unwrap_or(-1))
+    #[cfg(windows)]
+    return crate::win::elevated(program, args);
+    #[cfg(not(windows))]
+    {
+        let _ = (program, args);
+        Err(AppError::msg("That only works on Windows"))
+    }
 }
 
-/// PowerShell's -EncodedCommand form: the script as UTF-16LE, in base64.
-fn base64_utf16(script: &str) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let bytes: Vec<u8> = script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
-    let mut out = String::new();
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
-        for i in 0..4 {
-            if i <= c.len() {
-                out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
-            } else {
-                out.push('=');
-            }
-        }
+/// How Stellar starts itself again with administrator rights to change one Windows setting.
+const FIX_ARG: &str = "--pc-fix=";
+
+/// Changes the setting named on the command line; the exit code to end with, or None on a normal start.
+pub fn fix_from_args(mut args: impl Iterator<Item = String>) -> Option<i32> {
+    let id = args.find_map(|a| a.strip_prefix(FIX_ARG).map(String::from))?;
+    #[cfg(windows)]
+    return Some(match apply_setting(&id) {
+        Ok(()) => 0,
+        Err(e) => e.raw_os_error().unwrap_or(1),
+    });
+    #[cfg(not(windows))]
+    {
+        let _ = id;
+        Some(1)
     }
-    out
+}
+
+/// The only Windows settings Stellar changes. Needs administrator rights.
+#[cfg(windows)]
+fn apply_setting(id: &str) -> std::io::Result<()> {
+    let open = |path: &str| winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, winreg::enums::KEY_SET_VALUE);
+    match id {
+        "pagefile" => {
+            let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+            open(PAGEFILE_KEY)?.set_value("PagingFiles", &managed_pagefiles(&pagefile_entries().unwrap_or_default(), &drive))
+        }
+        "hags" => open(r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers")?.set_value("HwSchMode", &2u32),
+        _ => Err(std::io::ErrorKind::InvalidInput.into()),
+    }
 }
 
 fn declined(code: i32) -> AppError {
     AppError::msg(if code == 1223 { "Windows didn't get permission so nothing changed".into() } else { format!("It didn't finish (code {code})") })
-}
-
-/// A PowerShell script with no window; its trimmed output.
-fn ps(script: &str) -> Option<String> {
-    let out = quiet(std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script])).output().ok()?;
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 #[cfg(windows)]
@@ -286,10 +291,13 @@ enum Pagefile {
     Off,
 }
 
+#[cfg(windows)]
+const PAGEFILE_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management";
+
 /// The pagefiles as Windows keeps them, one "C:\pagefile.sys 4096 8192" each.
 fn pagefile_entries() -> Option<Vec<String>> {
     #[cfg(windows)]
-    return hklm(r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management")?.get_value("PagingFiles").ok();
+    return hklm(PAGEFILE_KEY)?.get_value("PagingFiles").ok();
     #[cfg(not(windows))]
     None
 }
@@ -629,10 +637,11 @@ fn check_runtimes(id: &str, name: &str, dir: &str) -> Option<Vec<PcCheck>> {
 fn fetch_runtimes(dir: &str, key: Option<&str>) -> AppResult<()> {
     let script = runtime_script(dir).ok_or_else(|| AppError::msg("This build has no runtime script"))?;
     let mut cmd = std::process::Command::new("powershell.exe");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script).arg("-Destination").arg(dir);
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", gta::SCRIPT_POLICY, "-File"]).arg(&script).arg("-Destination").arg(dir);
     if let Some(k) = key {
         cmd.arg("-Components").arg(k);
     }
+    gta::script_allowed(&cmd)?;
     let out = quiet(&mut cmd).current_dir(dir).output().map_err(|e| AppError::msg(format!("Couldn't run the runtime script: {e}")))?;
     if out.status.success() {
         return Ok(());
@@ -718,9 +727,11 @@ async fn install_vc(app: &AppHandle) -> AppResult<String> {
     let app2 = app.clone();
     let code = tauri::async_runtime::spawn_blocking(move || -> AppResult<i32> {
         gta::progress(&app2, pid, "verify", 0, 0, None);
-        let lit = f2.to_string_lossy().replace('\'', "''");
-        let sig = ps(&format!("$s = Get-AuthenticodeSignature -LiteralPath '{lit}'; \"$($s.Status)|$($s.SignerCertificate.Subject)\"")).unwrap_or_default();
-        if !(sig.starts_with("Valid|") && sig.contains("O=Microsoft Corporation")) {
+        #[cfg(windows)]
+        let by_microsoft = crate::win::signer(&f2).as_deref() == Some("Microsoft Corporation");
+        #[cfg(not(windows))]
+        let by_microsoft = false;
+        if !by_microsoft {
             let _ = std::fs::remove_file(&f2);
             return Err(AppError::msg("The download isn't signed by Microsoft so Stellar didn't run it"));
         }
@@ -788,20 +799,15 @@ async fn fix(app: &AppHandle, id: &str) -> AppResult<String> {
         .map_err(|e| AppError::msg(e.to_string()))??;
         return if code == 0 { Ok("The shader heap is raised from the next start".into()) } else { Err(declined(code)) };
     }
-    let script = match id.as_str() {
-        "pagefile" => {
-            let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
-            let before = pagefile_entries().unwrap_or_default();
-            log::info!("the pagefile was set to {before:?}");
-            let files = managed_pagefiles(&before, &drive).iter().map(|f| format!("'{}'", f.replace('\'', "''"))).collect::<Vec<_>>().join(",");
-            format!("Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name PagingFiles -Type MultiString -Value @({files})")
-        }
-        "hags" => "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name HwSchMode -Type DWord -Value 2".to_string(),
-        _ => return Err(AppError::msg("Stellar can't fix that one")),
-    };
-    // Encoded, so the script reaches the elevated PowerShell whole, spaces and quotes included.
-    let encoded = base64_utf16(&script);
-    let code = tauri::async_runtime::spawn_blocking(move || elevated(Path::new("powershell.exe"), &["-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded]))
+    if !matches!(id.as_str(), "pagefile" | "hags") {
+        return Err(AppError::msg("Stellar can't fix that one"));
+    }
+    if id == "pagefile" {
+        log::info!("the pagefile was set to {:?}", pagefile_entries().unwrap_or_default());
+    }
+    // Windows asks for permission for Stellar itself, which then changes just this and ends.
+    let me = std::env::current_exe()?;
+    let code = tauri::async_runtime::spawn_blocking(move || elevated(&me, &[&format!("{FIX_ARG}{id}")]))
         .await
         .map_err(|e| AppError::msg(e.to_string()))??;
     if code != 0 {
@@ -861,10 +867,11 @@ function Save-It { }"#;
     }
 
     #[test]
-    fn encodes_scripts_for_powershell() {
-        // [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('ab'))
-        assert_eq!(base64_utf16("ab"), "YQBiAA==");
-        assert_eq!(base64_utf16("abc"), "YQBiAGMA");
+    fn only_a_fix_argument_starts_a_fix() {
+        let args = |l: &[&str]| fix_from_args(l.iter().map(|s| s.to_string()).collect::<Vec<_>>().into_iter());
+        assert_eq!(args(&["--minimized"]), None);
+        assert_eq!(args(&[]), None);
+        assert!(args(&["--pc-fix=something-else"]).is_some_and(|c| c != 0));
     }
 
     #[test]

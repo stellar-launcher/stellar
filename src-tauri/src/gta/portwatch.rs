@@ -28,6 +28,7 @@ struct Feed {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
 struct RawMod {
     id: String,
     name: String,
@@ -51,34 +52,6 @@ struct RawMod {
     gh: Option<RawGh>,
     listed_at: Option<Value>,
     updated_at: Option<Value>,
-}
-impl Default for RawMod {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            name: String::new(),
-            repo: None,
-            repo_url: None,
-            forge: None,
-            category: None,
-            licence: None,
-            status: None,
-            summary: None,
-            icon_url: None,
-            banner_url: None,
-            body: None,
-            gallery: vec![],
-            likes: 0,
-            works: vec![],
-            devs: vec![],
-            verified: false,
-            hidden: false,
-            releases: vec![],
-            gh: None,
-            listed_at: None,
-            updated_at: None,
-        }
-    }
 }
 
 #[derive(Deserialize, Default)]
@@ -176,7 +149,7 @@ fn plain_id(id: &str) -> bool {
 }
 
 fn tidy(m: RawMod) -> Option<PwMod> {
-    let listed = m.status.as_deref().map_or(true, |s| s == "listed");
+    let listed = m.status.as_deref().is_none_or(|s| s == "listed");
     let archived = m.gh.as_ref().is_some_and(|g| g.archived);
     // Other launchers are listed there too; they're not mods for a build.
     let category = m.category.unwrap_or_else(|| "other".into());
@@ -189,7 +162,7 @@ fn tidy(m: RawMod) -> Option<PwMod> {
     };
     let page = m.repo_url.clone().or_else(|| github.as_ref().map(|r| format!("https://github.com/{r}")));
     // Pre-releases filed under "release" (rc, beta, preview) aren't stable and would prompt endless updates.
-    let stable = |r: &RawRelease| r.channel.as_deref().map_or(true, |c| c == "release") && !looks_pre(&r.version);
+    let stable = |r: &RawRelease| r.channel.as_deref().is_none_or(|c| c == "release") && !looks_pre(&r.version);
     let version = m.releases.iter().find(|r| stable(r)).map(|r| r.version.clone()).filter(|v| !v.is_empty());
     let mut body = m.body.unwrap_or_default();
     if body.len() > BODY_MAX {

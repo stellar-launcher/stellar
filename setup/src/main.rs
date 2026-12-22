@@ -9,7 +9,7 @@ use std::{borrow::Cow, path::PathBuf, process::Command, time::{Duration, Instant
 
 use serde_json::{json, Value};
 use tao::{
-    dpi::{LogicalSize, PhysicalPosition},
+    dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows},
@@ -81,6 +81,9 @@ fn main() {
     } else {
         None
     };
+    if !args.preview {
+        uninstall::clear_old();
+    }
     let title = if UNINSTALLER { "Uninstall Stellar" } else { "Stellar Setup" };
 
     // WebView2 is required: if it is missing, offer Microsoft's download or the classic installer.
@@ -142,12 +145,14 @@ fn main() {
         .build(&event_loop)
         .expect("create window");
     sys::round_corners(window.hwnd());
-    if let Some(m) = window.current_monitor().or_else(|| event_loop.primary_monitor()) {
-        let (ms, mp, ws) = (m.size(), m.position(), window.outer_size());
-        window.set_outer_position(PhysicalPosition::new(
-            mp.x + (ms.width as i32 - ws.width as i32) / 2,
-            mp.y + (ms.height as i32 - ws.height as i32) / 2,
-        ));
+    // In the middle of the room there is, and no larger than it on a small or scaled screen.
+    if let Some((x, y, w, h)) = sys::work_area() {
+        let size = window.outer_size();
+        let (fw, fh) = (size.width.min(w), size.height.min(h));
+        if (fw, fh) != (size.width, size.height) {
+            window.set_inner_size(PhysicalSize::new(fw, fh));
+        }
+        window.set_outer_position(PhysicalPosition::new(x + (w - fw) as i32 / 2, y + (h - fh) as i32 / 2));
     }
 
     // Keep WebView2's profile out of the folder the setup was downloaded to.
@@ -217,7 +222,6 @@ fn main() {
                 send(&v);
             }
             Event::UserEvent(UserEvent::InstallEnded) => installing = false,
-            Event::LoopDestroyed if UNINSTALLER => uninstall::clean_up(),
             Event::UserEvent(UserEvent::Ipc(body)) => {
                 let msg: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                 match msg["cmd"].as_str().unwrap_or("") {
@@ -245,7 +249,7 @@ fn main() {
                     }
                     "pick" => {
                         let current = PathBuf::from(msg["dir"].as_str().unwrap_or(""));
-                        let start = current.parent().filter(|p| p.exists()).map(|p| p.to_path_buf()).unwrap_or_else(|| sys::default_dir());
+                        let start = current.parent().filter(|p| p.exists()).map(|p| p.to_path_buf()).unwrap_or_else(sys::default_dir);
                         if let Some(folder) = rfd::FileDialog::new()
                             .set_title("Choose where to install Stellar")
                             .set_directory(start)
@@ -265,7 +269,7 @@ fn main() {
                             desktop: msg["desktop"].as_bool().unwrap_or(true),
                             autostart: msg["autostart"].as_bool().unwrap_or(false),
                         };
-                        let preview = args.preview.then(|| install::Preview { fail: args.preview_fail });
+                        let preview = args.preview.then_some(install::Preview { fail: args.preview_fail });
                         let p = proxy.clone();
                         std::thread::spawn(move || {
                             let emit_proxy = p.clone();

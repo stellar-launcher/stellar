@@ -158,7 +158,7 @@ pub fn seed_history(conn: &Connection) {
         return;
     }
     // A handful of favourites get most of the play time, like a real library.
-    let weight = |i: usize| -> u64 { if i % 5 == 0 { 8 } else if i % 3 == 0 { 3 } else { 1 } };
+    let weight = |i: usize| -> u64 { if i.is_multiple_of(5) { 8 } else if i.is_multiple_of(3) { 3 } else { 1 } };
     let total: u64 = (0..ids.len()).map(weight).sum();
     let mut rng = Rng(0x5EED_57E1_1A2B_3C4D);
     let day = 86_400_000i64;

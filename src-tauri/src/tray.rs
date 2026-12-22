@@ -40,7 +40,33 @@ pub fn ensure_main(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         return Some(w);
     }
     let conf = app.config().app.windows.iter().find(|w| w.label == "main")?.clone();
-    tauri::WebviewWindowBuilder::from_config(app, &conf).ok()?.build().ok()
+    let w = tauri::WebviewWindowBuilder::from_config(app, &conf).ok()?.build().ok()?;
+    fit_screen(&w, (conf.min_width.unwrap_or(0.0), conf.min_height.unwrap_or(0.0)));
+    Some(w)
+}
+
+/// Keeps the new window on its screen: a small or scaled one can have less room than Stellar's usual size, or even its smallest.
+fn fit_screen(w: &tauri::WebviewWindow, least: (f64, f64)) {
+    let Some(m) = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten()) else { return };
+    let (area, scale) = (m.work_area(), m.scale_factor());
+    let room = (area.size.width as f64 / scale, area.size.height as f64 / scale);
+    let _ = w.set_min_size(Some(tauri::LogicalSize::new(least.0.min(room.0), least.1.min(room.1))));
+    if w.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(at), Ok(size)) = (w.outer_position(), w.inner_size()) else { return };
+    let (x, width) = fit(at.x, size.width, area.position.x, area.size.width);
+    let (y, height) = fit(at.y, size.height, area.position.y, area.size.height);
+    if (width, height) != (size.width, size.height) {
+        let _ = w.set_size(tauri::PhysicalSize::new(width, height));
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
+/// One side of a window, no longer than the room there is and moved to be all in it.
+fn fit(at: i32, len: u32, start: i32, room: u32) -> (i32, u32) {
+    let len = len.min(room);
+    (at.clamp(start, start + (room - len) as i32), len)
 }
 
 pub fn show_main(app: &AppHandle) {
@@ -146,3 +172,19 @@ fn set_low_memory(window: &tauri::Window, low: bool) {
 
 #[cfg(not(windows))]
 fn set_low_memory(_window: &tauri::Window, _low: bool) {}
+
+#[cfg(test)]
+mod tests {
+    use super::fit;
+
+    #[test]
+    fn a_window_never_ends_up_past_its_screen() {
+        // 1440x900 on a 1080p laptop at 150%, with a 72 pixel taskbar: 2160x1350 in 1920x1008.
+        assert_eq!(fit(-120, 2160, 0, 1920), (0, 1920));
+        assert_eq!(fit(-135, 1350, 0, 1008), (0, 1008));
+        // Room enough: it stays where it is.
+        assert_eq!(fit(240, 1440, 0, 1920), (240, 1440));
+        // A second screen to the left.
+        assert_eq!(fit(-2000, 1440, -1920, 1920), (-1920, 1440));
+    }
+}

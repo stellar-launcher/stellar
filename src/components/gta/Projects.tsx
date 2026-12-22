@@ -836,7 +836,7 @@ export function ProjectPage({ hub, id }: { hub: GtaHub; id: string }) {
   }
   const rels = rel.data ?? [];
   const fav = hub.favorites.includes(p.id);
-  const host = p.source.host === "gitea" ? "git.gtahub.st" : "GitHub";
+  const host = p.source.host === "gitea" ? (p.source.base ?? "https://git.gtahub.st").replace(/^https:\/\/|\/$/g, "") : "GitHub";
   const v = verdictFor(p, hub, build);
   const prev = p.installed?.previous ?? null;
   const last = p.installed?.sessions?.find((x) => x.avgFps != null);

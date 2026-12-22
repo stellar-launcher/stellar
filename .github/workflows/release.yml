@@ -1,4 +1,4 @@
-# Builds, signs and publishes a release when a v* tag is pushed, see docs/RELEASING.md
+# Builds, signs and publishes a release when a v* tag is pushed
 name: Release
 
 on:
@@ -44,10 +44,25 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run check:buttons
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test
       - run: npm run app:build
+
+      - name: Install it, start it and remove it
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $dir = "$env:LOCALAPPDATA\Stellar"
+          $app = "$dir\stellargames.exe"
+          $p = Start-Process (Get-Item setup/dist/*_x64-setup.exe).FullName '/S' -Wait -PassThru
+          if ($p.ExitCode -or -not (Test-Path $app)) { throw "The installer failed ($($p.ExitCode))" }
+          # An unknown fix changes nothing and ends with an error, which shows that the program starts.
+          $p = Start-Process $app '--pc-fix=none' -Wait -PassThru
+          if ($p.ExitCode -ne 1) { throw "Stellar didn't start ($($p.ExitCode))" }
+          $p = Start-Process "$dir\uninstall.exe" '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path $app)) { throw "The uninstaller failed ($($p.ExitCode))" }
 
       # Everything goes into a draft first, so the newest release is never one that's missing a file.
       - name: Publish

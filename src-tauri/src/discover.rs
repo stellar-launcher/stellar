@@ -734,75 +734,6 @@ pub async fn app_details(app: &AppHandle, appid: u64) -> AppResult<StoreApp> {
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn quality_prefers_many_good_reviews_over_few_perfect_ones() {
-        assert!(quality(Some(90), 20_000) > quality(Some(100), 12));
-        assert!(quality(Some(40), 5_000) < 0.5);
-    }
-
-    #[test]
-    fn spotlight_prefers_big_hits_over_small_new_games() {
-        let now = 1_800_000_000;
-        let hit = Item { review_percent: Some(95), review_count: 157_000, release_ts: Some(now - 41 * 86400), ..Default::default() };
-        let small = Item { review_percent: Some(97), review_count: 4_300, release_ts: Some(now - 8 * 86400), ..Default::default() };
-        assert!(spotlight(&hit, now) > spotlight(&small, now));
-    }
-
-    #[test]
-    fn parses_epic_dates_and_free_games() {
-        assert_eq!(iso_to_unix("1970-01-02T00:00:00.000Z"), Some(86400));
-        assert_eq!(iso_to_unix("2026-12-11T16:00:00.000Z"), Some(1_797_004_800));
-        let v = serde_json::json!({"data":{"Catalog":{"searchStore":{"elements":[
-            {"title":"Free Now","offerType":"BASE_GAME","keyImages":[{"type":"OfferImageTall","url":"https://x/t.jpg"}],
-             "catalogNs":{"mappings":[{"pageSlug":"free-now"}]},
-             "price":{"totalPrice":{"fmtPrice":{"originalPrice":"£9.99"}}},
-             "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-01T16:00:00.000Z","endDate":"2026-12-20T16:00:00.000Z","discountSetting":{"discountPercentage":0}}]}],"upcomingPromotionalOffers":[]}},
-            {"title":"Just Discounted","offerType":"BASE_GAME",
-             "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-01T16:00:00.000Z","endDate":"2026-12-20T16:00:00.000Z","discountSetting":{"discountPercentage":70}}]}]}},
-            {"title":"Mystery Game 1","offerType":"BASE_GAME"}
-        ]}}}});
-        let now = iso_to_unix("2026-12-09T12:00:00.000Z").unwrap();
-        let items = parse_epic_free(&v, now);
-        assert_eq!(items.len(), 1);
-        assert_eq!(items[0].title, "Free Now");
-        assert!(items[0].price.as_ref().unwrap().free);
-        assert_eq!(items[0].store_url, "https://store.epicgames.com/p/free-now");
-    }
-
-    #[test]
-    fn recency_decays() {
-        let now = 1_800_000_000;
-        assert!(recency(Some(now - 86400), now) > 0.99);
-        assert!(recency(Some(now - 365 * 86400), now) < 0.2);
-        assert_eq!(recency(Some(now + 10), now), 0.0);
-    }
-
-    #[test]
-    fn parses_search_ids_once_each() {
-        let html = r#"<a data-ds-appid="730" x><a data-ds-appid="570"><a data-ds-appid="730"><a data-ds-appid="1,2,3">"#;
-        assert_eq!(parse_search_ids(html), vec![730, 570]);
-    }
-
-    #[test]
-    fn filters_poor_and_unproven_games() {
-        let good = Item { review_percent: Some(92), review_count: 8000, ..Default::default() };
-        let poor = Item { review_percent: Some(55), review_count: 8000, ..Default::default() };
-        let unproven = Item { review_percent: Some(100), review_count: 20, ..Default::default() };
-        assert!(is_good(&good, 0.74));
-        assert!(!is_good(&poor, 0.74));
-        assert!(!is_good(&unproven, 0.74));
-    }
-
-    #[test]
-    fn strips_store_html() {
-        assert_eq!(strip_html("<h2>About</h2><p>Fast &amp; fun<br>co-op</p>"), "About\n\nFast & fun\n\nco-op");
-    }
-}
-
 // ------------------------------------------------------------------ picked for you
 
 static FOR_YOU: Lazy<Mutex<HashMap<String, (i64, Vec<Item>)>>> = Lazy::new(|| Mutex::new(HashMap::new()));
@@ -885,4 +816,73 @@ pub async fn for_you(app: &AppHandle, tags: Vec<String>) -> AppResult<Vec<Item>>
         FOR_YOU.lock().unwrap().insert(key, (now_ms(), out.clone()));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quality_prefers_many_good_reviews_over_few_perfect_ones() {
+        assert!(quality(Some(90), 20_000) > quality(Some(100), 12));
+        assert!(quality(Some(40), 5_000) < 0.5);
+    }
+
+    #[test]
+    fn spotlight_prefers_big_hits_over_small_new_games() {
+        let now = 1_800_000_000;
+        let hit = Item { review_percent: Some(95), review_count: 157_000, release_ts: Some(now - 41 * 86400), ..Default::default() };
+        let small = Item { review_percent: Some(97), review_count: 4_300, release_ts: Some(now - 8 * 86400), ..Default::default() };
+        assert!(spotlight(&hit, now) > spotlight(&small, now));
+    }
+
+    #[test]
+    fn parses_epic_dates_and_free_games() {
+        assert_eq!(iso_to_unix("1970-01-02T00:00:00.000Z"), Some(86400));
+        assert_eq!(iso_to_unix("2026-12-11T16:00:00.000Z"), Some(1_797_004_800));
+        let v = serde_json::json!({"data":{"Catalog":{"searchStore":{"elements":[
+            {"title":"Free Now","offerType":"BASE_GAME","keyImages":[{"type":"OfferImageTall","url":"https://x/t.jpg"}],
+             "catalogNs":{"mappings":[{"pageSlug":"free-now"}]},
+             "price":{"totalPrice":{"fmtPrice":{"originalPrice":"£9.99"}}},
+             "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-01T16:00:00.000Z","endDate":"2026-12-20T16:00:00.000Z","discountSetting":{"discountPercentage":0}}]}],"upcomingPromotionalOffers":[]}},
+            {"title":"Just Discounted","offerType":"BASE_GAME",
+             "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-01T16:00:00.000Z","endDate":"2026-12-20T16:00:00.000Z","discountSetting":{"discountPercentage":70}}]}]}},
+            {"title":"Mystery Game 1","offerType":"BASE_GAME"}
+        ]}}}});
+        let now = iso_to_unix("2026-12-09T12:00:00.000Z").unwrap();
+        let items = parse_epic_free(&v, now);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].title, "Free Now");
+        assert!(items[0].price.as_ref().unwrap().free);
+        assert_eq!(items[0].store_url, "https://store.epicgames.com/p/free-now");
+    }
+
+    #[test]
+    fn recency_decays() {
+        let now = 1_800_000_000;
+        assert!(recency(Some(now - 86400), now) > 0.99);
+        assert!(recency(Some(now - 365 * 86400), now) < 0.2);
+        assert_eq!(recency(Some(now + 10), now), 0.0);
+    }
+
+    #[test]
+    fn parses_search_ids_once_each() {
+        let html = r#"<a data-ds-appid="730" x><a data-ds-appid="570"><a data-ds-appid="730"><a data-ds-appid="1,2,3">"#;
+        assert_eq!(parse_search_ids(html), vec![730, 570]);
+    }
+
+    #[test]
+    fn filters_poor_and_unproven_games() {
+        let good = Item { review_percent: Some(92), review_count: 8000, ..Default::default() };
+        let poor = Item { review_percent: Some(55), review_count: 8000, ..Default::default() };
+        let unproven = Item { review_percent: Some(100), review_count: 20, ..Default::default() };
+        assert!(is_good(&good, 0.74));
+        assert!(!is_good(&poor, 0.74));
+        assert!(!is_good(&unproven, 0.74));
+    }
+
+    #[test]
+    fn strips_store_html() {
+        assert_eq!(strip_html("<h2>About</h2><p>Fast &amp; fun<br>co-op</p>"), "About\n\nFast & fun\n\nco-op");
+    }
 }

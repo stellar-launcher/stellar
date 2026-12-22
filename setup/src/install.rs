@@ -22,7 +22,6 @@ pub fn installer_bytes() -> &'static [u8] {
 }
 
 const PAYLOAD_BYTES: u64 = parse_u64(env!("STELLAR_PAYLOAD_BYTES"));
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const fn parse_u64(s: &str) -> u64 {
     let b = s.as_bytes();
@@ -109,7 +108,7 @@ fn install(opts: &Options, progress: &impl Fn(f64, &str)) -> Result<(), String> 
     // 2. Run silently: /S then /D=<dir> (NSIS needs it last, unquoted); /NS and /UPDATE skip the Start menu shortcut.
     let mut cmd = Command::new(&exe);
     cmd.arg("/S");
-    cmd.raw_arg(format!("/D={}", opts.dir.display())).current_dir(&temp).creation_flags(CREATE_NO_WINDOW);
+    cmd.raw_arg(format!("/D={}", opts.dir.display())).current_dir(&temp);
     let mut child = cmd.spawn().map_err(|e| {
         if e.raw_os_error() == Some(225) || e.raw_os_error() == Some(5) {
             "Windows blocked the installer so check your antivirus and try again".to_string()

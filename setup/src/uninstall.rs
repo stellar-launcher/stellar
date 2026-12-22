@@ -11,9 +11,9 @@ use serde_json::{json, Value};
 
 use crate::sys;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// The folder of this run in the temporary folder; only one with this name is ever cleared.
 const TEMP: &str = "StellarUninstall-";
+const COPY: &str = "Uninstall Stellar.exe";
 /// Added to a folder that's about to be deleted, so it goes as a whole or not at all.
 const ASIDE: &str = ".removing";
 
@@ -76,7 +76,7 @@ pub fn hand_over() -> Option<PathBuf> {
         std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(2));
     }
     let temp = std::env::temp_dir().join(format!("{TEMP}{}", std::process::id()));
-    let copy = temp.join("Uninstall Stellar.exe");
+    let copy = temp.join(COPY);
     let gone = fs::create_dir_all(&temp).and_then(|_| fs::copy(&exe, &copy)).and_then(|_| Command::new(&copy).arg(format!("--from={}", dir.display())).current_dir(&temp).spawn());
     if gone.is_err() {
         classic(&dir);
@@ -95,15 +95,21 @@ pub fn temp() -> Option<PathBuf> {
     dir.file_name()?.to_str()?.starts_with(TEMP).then_some(dir)
 }
 
-/// Clears this run's folder a moment after the window closes; a running program can't delete itself.
-pub fn clean_up() {
-    let Some(dir) = temp() else { return };
-    let _ = Command::new("cmd.exe")
-        .raw_arg(r#"/d /s /c "ping -n 4 127.0.0.1 >nul & rmdir /s /q "%STELLAR_UNINSTALL_TEMP%"""#)
-        .env("STELLAR_UNINSTALL_TEMP", &dir)
-        .current_dir(std::env::temp_dir())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
+/// Clears what earlier runs left in the temporary folder; this one's copy can't delete itself and goes next time.
+pub fn clear_old() {
+    clear_old_in(&std::env::temp_dir(), temp().as_deref());
+}
+
+fn clear_old_in(folder: &Path, own: Option<&Path>) {
+    for e in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let p = e.path();
+        if e.file_name().to_string_lossy().starts_with(TEMP) && own != Some(p.as_path()) {
+            // One that's open right now keeps its program locked, so nothing of it goes.
+            if fs::remove_file(p.join(COPY)).is_ok() || !p.join(COPY).exists() {
+                remove(&p, &mut |_| {});
+            }
+        }
+    }
 }
 
 pub fn run(dir: &Path, choice: &Choice, preview: bool, emit: impl Fn(Value)) {
@@ -138,7 +144,7 @@ fn uninstall(dir: &Path, choice: &Choice, progress: &impl Fn(f64, &str)) -> Resu
 
     progress(0.12, "Removing Stellar");
     // NSIS needs `_?=` last and unquoted; with it the uninstaller works in place and can be waited for.
-    let done = Command::new(&plain).arg("/S").raw_arg(format!("_?={}", dir.display())).current_dir(std::env::temp_dir()).creation_flags(CREATE_NO_WINDOW).status();
+    let done = Command::new(&plain).arg("/S").raw_arg(format!("_?={}", dir.display())).current_dir(std::env::temp_dir()).status();
     if !done.as_ref().is_ok_and(|s| s.success()) || sys::main_exe(dir).exists() {
         put_back(&hub);
         return Err("Windows didn't let Stellar go so restart your PC and try again".into());
@@ -289,6 +295,25 @@ mod tests {
     }
 
     #[test]
+    fn only_old_copies_of_the_uninstaller_are_cleared() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = std::env::temp_dir().join(format!("stellar-uninstall-old-{}", std::process::id()));
+        let names = ["StellarUninstall-1", "StellarUninstall-2", "StellarUninstall-3", "Someone else"];
+        for n in names {
+            fs::create_dir_all(d.join(n).join("web")).unwrap();
+            fs::write(d.join(n).join(COPY), b"1").unwrap();
+            fs::write(d.join(n).join("web/x"), b"1").unwrap();
+        }
+        // The second is this run's own and the third is open, as a running program is.
+        let open = fs::OpenOptions::new().read(true).share_mode(1).open(d.join("StellarUninstall-3").join(COPY)).unwrap();
+        clear_old_in(&d, Some(&d.join("StellarUninstall-2")));
+        assert_eq!(names.map(|n| d.join(n).join("web/x").exists()), [false, true, true, true]);
+        assert!(!d.join("StellarUninstall-1").exists());
+        drop(open);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn with_the_game_open_nothing_of_it_is_touched() {
         let (d, data) = home("open");
         // Open the way a running program holds its files.
@@ -310,7 +335,7 @@ mod tests {
         fs::create_dir_all(&mine).unwrap();
         fs::write(mine.join("keep.txt"), b"mine").unwrap();
         let link = d.join("local").join("gta6").join("projects").join("link");
-        let made = Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link.to_string_lossy().replace('/', "\\")).arg(&mine).creation_flags(CREATE_NO_WINDOW).status().unwrap();
+        let made = Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link.to_string_lossy().replace('/', "\\")).arg(&mine).status().unwrap();
         assert!(made.success());
         let locked = d.join("local/gta6/projects/larpcity/larp.exe");
         let mut p = fs::metadata(&locked).unwrap().permissions();

@@ -610,7 +610,7 @@ pub fn is_wordmark(url: &str) -> bool {
         return true;
     }
     let mut best = None;
-    for part in name.split(|c: char| c == '-' || c == '_' || c == '.') {
+    for part in name.split(['-', '_', '.']) {
         if let Some((w, h)) = part.split_once('x') {
             if let (Ok(w), Ok(h)) = (w.parse::<f64>(), h.parse::<f64>()) {
                 if w > 0.0 && h > 0.0 {

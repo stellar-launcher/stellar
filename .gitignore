@@ -6,5 +6,4 @@ src-tauri/gen/schemas
 *.key.pub.local
 .env
 .env.*
-.claude/
 *.tsbuildinfo

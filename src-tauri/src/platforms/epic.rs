@@ -179,7 +179,7 @@ pub fn parse_build_manifest(bytes: &[u8]) -> Option<BuildManifest> {
             let len = (n.unsigned_abs() as usize).checked_mul(2)?;
             let b = data.get(o..o + len)?;
             o += len;
-            String::from_utf16_lossy(&b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+            String::from_utf16_lossy(&b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
         } else {
             let len = n as usize;
             let b = data.get(o..o + len)?;

@@ -1,8 +1,5 @@
-// Builds Stellar Setup (setup/), the branded installer around the NSIS one. Output: setup/dist/Stellar-Setup.exe
-//   npm run app:build                    builds the app afresh, then Setup around it
-//   npm run app:build -- --reuse-app     wraps the last NSIS installer in src-tauri/target
-//   npm run app:build -- --installer <path to *-setup.exe>
-// With the updater key in TAURI_SIGNING_PRIVATE_KEY, it also makes what the in-app updater needs (latest.json).
+// Builds setup/dist/Stellar-Setup.exe, and the update files when TAURI_SIGNING_PRIVATE_KEY is set.
+// --reuse-app wraps the last build and --installer <path> wraps another one.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";

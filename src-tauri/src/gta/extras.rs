@@ -48,7 +48,7 @@ fn custom_launch(rel: &str, args: &str) -> AppResult<Cmd> {
     let (program, mut list): (String, Vec<String>) = match ext.as_str() {
         "exe" => (file, vec![]),
         "cmd" | "bat" => ("cmd.exe".into(), vec!["/d".into(), "/c".into(), file]),
-        "ps1" => ("powershell.exe".into(), vec!["-NoProfile".into(), "-ExecutionPolicy".into(), "Bypass".into(), "-File".into(), file]),
+        "ps1" => ("powershell.exe".into(), vec!["-NoProfile".into(), "-ExecutionPolicy".into(), SCRIPT_POLICY.into(), "-File".into(), file]),
         _ => return Err(AppError::msg("Choose an .exe, .cmd, .bat or .ps1 file")),
     };
     list.extend(extra);
@@ -644,26 +644,9 @@ pub async fn gta_shortcut(app: AppHandle, id: String) -> AppResult<String> {
     let name = file_name_safe(&format!("GTA VI {}", p.name));
     #[cfg(windows)]
     {
-        let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $l = Join-Path ([Environment]::GetFolderPath('Desktop')) ($env:STELLAR_LNK + '.lnk'); $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l); $s.TargetPath = $env:STELLAR_EXE; $s.Arguments = $env:STELLAR_ARGS; $s.WorkingDirectory = (Split-Path $env:STELLAR_EXE); $s.Description = $env:STELLAR_DESC; $s.Save(); Write-Output $l";
-        let out = tauri::async_runtime::spawn_blocking(move || {
-            use std::os::windows::process::CommandExt;
-            std::process::Command::new("powershell.exe")
-                .args(["-NoProfile", "-NonInteractive", "-Command", script])
-                .env("STELLAR_LNK", &name)
-                .env("STELLAR_EXE", &exe)
-                .env("STELLAR_ARGS", format!("--gta-play {id}"))
-                .env("STELLAR_DESC", format!("Play {} with Stellar", p.name))
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()
-        })
-        .await
-        .map_err(|e| AppError::msg(e.to_string()))?
-        .map_err(|e| AppError::msg(format!("Couldn't make the shortcut: {e}")))?;
-        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if !out.status.success() || !Path::new(&path).is_file() {
-            return Err(AppError::msg("Windows didn't let Stellar put a shortcut on the desktop"));
-        }
-        Ok(path)
+        let (args, about) = (format!("--gta-play {id}"), format!("Play {} with Stellar", p.name));
+        let made = tauri::async_runtime::spawn_blocking(move || crate::win::desktop_shortcut(&name, &exe, &args, &about));
+        Ok(made.await.map_err(|e| AppError::msg(e.to_string()))??.to_string_lossy().into_owned())
     }
     #[cfg(not(windows))]
     {

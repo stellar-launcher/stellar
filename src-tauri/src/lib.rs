@@ -22,6 +22,8 @@ mod state;
 mod store;
 mod tray;
 mod updater;
+#[cfg(windows)]
+mod win;
 mod worlds;
 
 use state::{AppState, Paths};
@@ -33,6 +35,10 @@ use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 
 pub fn run() {
+    // Started again by itself with administrator rights, only to change one Windows setting.
+    if let Some(code) = pcsetup::fix_from_args(std::env::args().skip(1)) {
+        std::process::exit(code);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             tray::show_main(app);
@@ -375,16 +381,16 @@ fn start_background_jobs(app: tauri::AppHandle) {
                         db::setting_i64(&conn, "retentionDays", 0),
                     )
                 };
-                if scan_every > 0 && minutes % scan_every == 0 {
+                if scan_every > 0 && minutes.is_multiple_of(scan_every) {
                     scanner::start(&app, None);
                 }
-                if store_on && minutes % 360 == 0 {
+                if store_on && minutes.is_multiple_of(360) {
                     let a = app.clone();
                     tauri::async_runtime::spawn(async move {
                         let _ = store::refresh(&a).await;
                     });
                 }
-                if minutes % 720 == 0 {
+                if minutes.is_multiple_of(720) {
                     let state = app.state::<AppState>();
                     let conn = state.db.lock().unwrap();
                     let _ = analytics::apply_retention(&conn, retention);

@@ -189,7 +189,7 @@ fn gimzzy_restarted_from_its_menu_compiles_again_then_plays() {
     let mut s = sim("gimzzy");
     assert!(watch_of("gimzzy").logs.iter().any(|l| l.ends_with("GimzzyLarp\\logs")));
     let game = win("Americas | GimzzyLarp | larp 60 fps 16.6 ms/frame 3000 draws/frame");
-    s.programs(true, &[game.clone()]);
+    s.programs(true, std::slice::from_ref(&game));
     s.log(&["2026-12-14T00:10:00Z  INFO larp-pipelines larp_gpu::pipeline::make: pipelines: those of the title's creations in earlier runs are queued listed=500 queued=500"]);
     s.log(&["2026-12-14T00:10:01Z DEBUG main larp_gpu::host: the card's clock per frame: nothing of ours queued 3.1 ms (the card about 36% busy by this count)"]);
     assert_eq!(s.until(10), "Compiling shaders");
@@ -472,8 +472,8 @@ fn the_games_window_is_told_from_the_builds_others() {
     let preload = win("Darner v2026.12.13.02");
     let chooser = win("Darner");
     let game = win("Grand Theft Auto VI | Darner v2026.12.13.02 60 fps 16.6 ms/frame 4000 draws/frame");
-    assert_eq!(game_windows(&[preload.clone()], &darner), GameWindows::default());
-    assert_eq!(game_windows(&[chooser.clone()], &darner), GameWindows { launcher: true, ..Default::default() });
+    assert_eq!(game_windows(std::slice::from_ref(&preload), &darner), GameWindows::default());
+    assert_eq!(game_windows(std::slice::from_ref(&chooser), &darner), GameWindows { launcher: true, ..Default::default() });
     assert_eq!(game_windows(&[chooser, preload, game.clone()], &darner), GameWindows { shown: vec![7], up: true, launcher: false });
     // Minimised it's up, though not on screen to fill or give an icon.
     let mut small = game.clone();
@@ -628,4 +628,22 @@ fn only_the_end_of_a_long_log_is_read() {
     std::fs::write(&f, wide).unwrap();
     assert_eq!(log_tail(&f, 1), ["line 39999"]);
     let _ = std::fs::remove_file(&f);
+}
+
+#[test]
+fn scripts_run_under_the_usual_policy() {
+    let mut a: Vec<String> = ["-NoProfile", "-ExecutionPolicy", "Unrestricted", "-File", "x.ps1"].map(String::from).to_vec();
+    usual_policy("powershell.exe", &mut a);
+    assert_eq!(a[2], SCRIPT_POLICY);
+    let mut other: Vec<String> = ["-ExecutionPolicy", "x"].map(String::from).to_vec();
+    usual_policy("game.exe", &mut other);
+    assert_eq!(other[1], "x");
+}
+
+#[test]
+fn a_stopped_build_takes_what_it_started_along() {
+    // cmd (10) started a launcher (20), which started the game (30). 40 only looks like a child: it's older than 10.
+    let all = [(10, Some(1), 100), (20, Some(10), 101), (30, Some(20), 105), (40, Some(10), 50), (50, Some(1), 100)];
+    assert_eq!(tree_of(10, &all), [30, 20, 10]);
+    assert_eq!(tree_of(99, &all), [99]);
 }

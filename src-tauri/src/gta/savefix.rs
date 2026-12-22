@@ -73,7 +73,7 @@ fn intact(d: &[u8]) -> bool {
     }
     let mut head = d[..HEADER].to_vec();
     head[0x160..0x164].fill(0);
-    joaat(&head, 0x4BF6_72ED) == word(d, 0x160) && !d.chunks_exact(4096).any(|c| c.iter().all(|b| *b == 0))
+    joaat(&head, 0x4BF6_72ED) == word(d, 0x160) && !d.as_chunks::<4096>().0.iter().any(|c| c.iter().all(|b| *b == 0))
 }
 
 /// The file that describes the progress to the game's menu, made from the progress itself.

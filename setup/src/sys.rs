@@ -75,7 +75,7 @@ pub fn set_autostart(exe: &Path, on: bool) -> std::io::Result<()> {
         // Mark it enabled for Task Manager too, like auto-launch does, if that key exists.
         if let Ok(approved) = hkcu.open_subkey_with_flags(STARTUP_APPROVED_KEY, KEY_SET_VALUE) {
             let bytes = [2u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-            let _ = approved.set_raw_value(PRODUCT, &winreg::RegValue { bytes: bytes.to_vec().into(), vtype: REG_BINARY });
+            let _ = approved.set_raw_value(PRODUCT, &winreg::RegValue { bytes: bytes.to_vec(), vtype: REG_BINARY });
         }
     } else if let Ok(run) = hkcu.open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE) {
         let _ = run.delete_value(PRODUCT);
@@ -164,6 +164,15 @@ pub fn open_url(url: &str) {
     unsafe {
         ShellExecuteW(std::ptr::null_mut(), wide("open").as_ptr(), wide(url).as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL);
     }
+}
+
+/// Where windows can go on the main screen, without the taskbar: left, top, width and height in pixels.
+pub fn work_area() -> Option<(i32, i32, u32, u32)> {
+    use windows_sys::Win32::{Foundation::RECT, UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETWORKAREA}};
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    // SAFETY: this call fills in one RECT.
+    let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut r as *mut _ as *mut _, 0) } != 0;
+    (ok && r.right > r.left && r.bottom > r.top).then(|| (r.left, r.top, (r.right - r.left) as u32, (r.bottom - r.top) as u32))
 }
 
 /// Windows 11 rounded corners for the frameless window (ignored on Windows 10).

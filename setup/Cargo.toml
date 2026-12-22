@@ -1,6 +1,6 @@
 [package]
 name = "stellar-setup"
-version = "1.0.0"
+version = "1.0.1"
 description = "Stellar Setup: the branded installer that runs Stellar's NSIS installer underneath"
 edition = "2021"
 license = "GPL-3.0-only"

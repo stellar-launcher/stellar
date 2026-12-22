@@ -295,7 +295,7 @@ enum Letters {
 
 fn decode(bytes: &[u8]) -> (String, Letters) {
     if bytes.starts_with(&[0xFF, 0xFE]) {
-        let wide: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let wide: Vec<u16> = bytes[2..].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         return (String::from_utf16_lossy(&wide), Letters::Utf16);
     }
     match std::str::from_utf8(bytes) {

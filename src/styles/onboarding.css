@@ -186,7 +186,10 @@ html[data-ob-cover] .app {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Safe: with too little room it starts at the top and scrolls, never losing either end. */
+  justify-content: safe center;
+  overflow: hidden auto;
+  scrollbar-width: none;
   padding: 56px 32px 0;
   text-align: center;
   animation: ob-step-in 680ms var(--ease-out) both;
@@ -283,6 +286,13 @@ html[data-ob-cover] .app {
   justify-content: center;
   gap: 10px;
   margin-top: 40px;
+}
+/* The way forward stays in the window whatever is above it. In a stack, the stack is what sticks. */
+.ob__actions,
+.ob-stack:has(> .ob__actions) {
+  position: sticky;
+  bottom: 20px;
+  z-index: 1;
 }
 /* Plain, solid buttons: white for the way forward, a quiet glass one beside it. No glow. */
 .ob__actions .btn {
@@ -482,6 +492,10 @@ html[data-ob-cover] .app {
   flex-direction: column;
   align-items: center;
   width: 100%;
+}
+/* The fan gives up its room first, so the button under the picker is always in the window. */
+.ob-scan:has(.ob-look) .ob-scan__stage {
+  min-height: 0;
 }
 /* Big enough to see both looks clearly, small enough to leave the fan room on short windows. */
 .ob-look__picker {
